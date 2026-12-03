@@ -348,6 +348,11 @@ def serve_layout():
    html.Div([html.Span('SELECTED ACCOUNTS → TARGET'),html.Strong(id='reached'),html.Small('Changes as you select accounts or a target',className='metric-note')],className='metric')]),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
+    card('Select investigation accounts',[
+     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
+     dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
+     html.Div(id='account-button-grid',className='account-button-grid'),
+     html.Div('Blue = selected · click again to remove',className='account-picker-footnote')],cls='panel account-picker-panel'),
     card('Accounts by reachable targets',[dcc.Graph(id='rank-chart',config={'displayModeBar':False}),html.Div([html.Span('●',style={'color':'#326aa6'}),' Selected  ·  ',html.Span('●',style={'color':'#5fa6a3'}),' Other accounts',html.Span(' · Bar length = number of privileged targets')],className='chart-key')],cls='panel ranking-panel'),
     card('01  Investigation scope',[
      field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
@@ -535,13 +540,39 @@ def update_simulation_comparison(sources,target,removed):
     return fig,[heading,html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),html.Th('After'),html.Th('Interpretation')])),html.Tbody(rows)],className='comparison-table'),
                 html.P('Graph results use the imported relationship data; displayed routes are a selection of the available paths.',className='hint')]
 
+@app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
+def account_button_view(domain, selected, query):
+    selected=set(selected or [])
+    query=(query or '').strip().casefold()
+    rows=scoped_accounts(domain)
+    ordered=[m for m in rows if m['id'] in selected]
+    ordered.extend(m for m in rows if m['id'] not in selected)
+    if query:
+        ordered=[m for m in ordered if query in m['label'].casefold()]
+    ordered=ordered[:18]
+    if not ordered:
+        return html.Div('No matching accounts in this domain.',className='account-picker-empty')
+    return [html.Button([
+        html.Span([html.Span('●',className='account-dot'),html.Span(m['label'],className='account-name')],className='account-button-name'),
+        html.Span(str(m['targets']),className='account-target-count',title='High-value targets reachable')
+      ],id={'type':'account-chip','account':m['id']},n_clicks=0,
+        className='account-chip'+(' is-selected' if m['id'] in selected else ''),
+        title=m['label']+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
+
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
  Input('rank-chart','clickData'),Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
+ Input({'type':'account-chip','account':dash.ALL},'n_clicks'),
  State('accounts','value'),State('target','value'),State('main-view','value'),prevent_initial_call=True)
-def linked_select(rank_click,matrix_click,open_path,accounts,target,current_view):
+def linked_select(rank_click,matrix_click,open_path,chip_clicks,accounts,target,current_view):
     # Selection never unexpectedly changes tabs. The matrix has an explicit navigation button.
     if ctx.triggered_id=='open-selected-path':
         return dash.no_update,dash.no_update,'network-view'
+    if isinstance(ctx.triggered_id,dict) and ctx.triggered_id.get('type')=='account-chip':
+        uid=ctx.triggered_id['account']
+        current=list(accounts or [])
+        if uid in current:
+            return [a for a in current if a!=uid],dash.no_update,dash.no_update
+        return ([uid]+current)[:5],dash.no_update,dash.no_update
     if ctx.triggered_id=='rank-chart' and rank_click:
         uid=rank_click['points'][0]['customdata']
         return ([uid]+[a for a in (accounts or []) if a!=uid])[:5],dash.no_update,dash.no_update
