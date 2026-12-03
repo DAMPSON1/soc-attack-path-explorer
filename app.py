@@ -170,13 +170,22 @@ def layout_elements(paths, sources, target, mode, removed=None):
   if shared: classes.append('shared')
   if id not in depths and id not in sources:classes.append('isolated')
   elems.append({'data':{'id':id,'label':short(id),'full':name(id),'kind':typ,'domain':ob['domain'],'description':ob['description'],'shared':counts[id]},'position':coords[id],'classes':' '.join(classes)})
- seen=set()
+ records_by_pair=collections.defaultdict(list)
  for e in DATA['edges']:
   a,b=e['source'],e['target']
   if e['record_id']==removed or e['relation'] not in TRAVERSABLE:continue
-  if (a,b) not in edgepairs or (a,b) in seen:continue
-  seen.add((a,b))
-  elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,'relation':e['relation'],'label':e['relation'],'evidence':e['evidence']},'classes':'link'})
+  if (a,b) in edgepairs:
+   records_by_pair[(a,b)].append(e)
+ attention={'GenericAll','WriteDacl','WriteOwner','AddMember','GetChangesAll','AdminTo','ForceChangePassword'}
+ for (a,b),records in records_by_pair.items():
+  relations=list(dict.fromkeys(e['relation'] for e in records))
+  label=relations[0] if len(relations)==1 else relations[0]+' +'+str(len(relations)-1)
+  needs_review=any(r in attention for r in relations)
+  elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,
+    'relation':relations[0], 'relations':relations, 'record_ids':[e['record_id'] for e in records],
+    'record_count':len(records),'label':label,'evidence':records[0]['evidence'],
+    'review':needs_review},
+    'classes':'link'+(' review-link' if needs_review else '')})
  return elems,counts
 
 STYLE=[
@@ -190,6 +199,7 @@ STYLE=[
  {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#e59b33','width':70,'height':44}},
  {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#14b8a6','width':60,'height':37}},
  {'selector':'node[kind="Computer"]','style':{'shape':'rectangle'}},
+ {'selector':'edge.review-link','style':{'line-color':'#cd9746','target-arrow-color':'#cd9746','width':4}},
  {'selector':'.dimmed','style':{'opacity':0.10,'text-opacity':0.05}},
  {'selector':'.spotlight','style':{'border-color':'#f59e0b','border-width':7,'opacity':1}},
  {'selector':'edge.spotlight','style':{'line-color':'#f59e0b','target-arrow-color':'#f59e0b','width':5,'opacity':1}},
@@ -787,14 +797,21 @@ def highlight_neighbors(focus,elements,label_size,node_size):
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
     return styles+extras
 
-@app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'))
-def details(node,edge,tap):
- d = edge if ctx.triggered_id=='network.mouseoverEdgeData' else tap if ctx.triggered_id=='network.tapNodeData' else node
- if not d:d=node or edge or tap
+@app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
+def details(node,edge,tap,tap_edge):
+ d = tap_edge if ctx.triggered_id=='network.tapEdgeData' else edge if ctx.triggered_id=='network.mouseoverEdgeData' else tap if ctx.triggered_id=='network.tapNodeData' else node
+ if not d:d=tap_edge or tap or edge or node
  if not d:return 'Hover over a circle or link to see what it represents.'
  if 'relation' in d:
-  term,definition=GUIDE.get(d['relation'],('Imported relationship','Exact meaning and prerequisites must be checked.'))
-  return [html.Div('RELATIONSHIP',className='kicker'),html.H3(d['relation']),html.P(definition),html.Div([html.B('From: '),short(d['source'])]),html.Div([html.B('To: '),short(d['target'])]),html.P('Source field: '+str(d.get('evidence','')),className='hint')]
+  relations=d.get('relations') or [d['relation']]
+  items=[html.Div([html.B(r),html.Small(' · '+GUIDE.get(r,(r,'Check this permission in context.'))[1])])
+         for r in relations]
+  return [html.Div('RELATIONSHIP RECORDS',className='kicker'),
+          html.H3(str(d.get('record_count',len(relations)))+' record(s)'),
+          html.Div([html.B('From: '),short(d['source'])]),
+          html.Div([html.B('To: '),short(d['target'])]),
+          html.Div(items,className='relationship-records'),
+          html.P('Amber indicates a permission to review, not a validated risk score.',className='hint')]
  return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
 
 if __name__ == '__main__':
