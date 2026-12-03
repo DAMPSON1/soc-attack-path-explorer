@@ -1,31 +1,64 @@
-# Group D — SOC Attack Path Explorer (Local JSON Import Test Edition)
+# SOC Attack Path Explorer
 
-The project is an interactive, directed-graph teaching prototype for explaining **why** accounts may reach privileged identity targets, with an interactive reachability matrix and a modeled before/after relationship-removal experiment. Results are graph-structural indicators, not proof of a viable exploit.
+An interactive visualization application for investigating relationships between Active Directory accounts, groups, computers, and privileged targets.
 
-## Quick start — Windows
+## Features
 
-1. Extract all project files to a normal folder.
-2. Install Python 3.13.x 64-bit, including the `py` launcher.
-3. Double-click `START_WINDOWS.bat`; it creates `.venv` and installs dependencies.
-4. Choose **1** for the built-in synthetic BloodHound sample or **2** to select a compatible local BloodHound ZIP / generic JSON.
-5. Review the import summary, type `y`, and open **http://127.0.0.1:8050**.
+- **Attack-Path Network:** Explore directed relationships and inspect paths to selected targets.
+- **Reachability Matrix:** Compare account-to-target reachability and shortest path lengths.
+- **Relationship Simulation:** Select a relationship record and compare reachability before and after its removal.
+- **Interactive Investigation:** Filter by domain and target, choose accounts, inspect nodes, highlight connections, and reset the view.
+- **Data Import:** Load the included sample or import compatible BloodHound ZIP and generic JSON datasets through the web interface.
+- **Alternative Visualizations:** Generate Parallel Coordinates and Sunburst charts for comparison.
 
-For the complete testing workflow and screenshot list, see **README_LOCAL_TESTS.md**. For JSON format specifications, see **GENERIC_JSON_FORMAT.md**. A ready-made generic dataset is in **import_examples/generic_company_demo.json**.
+## Getting Started (Windows)
 
-## Source and evaluation
+1. Install Python 3.13.
+2. Download or clone this repository and open PowerShell in its folder.
+3. Install dependencies:
 
-- `app.py`: main three-tab Dash interface and linked interactions.
-- `data_engine.py`: directed graph and reachability calculation.
-- `data_import.py`: conservative local JSON/ZIP schema checks and generic-to-canonical transformation.
-- `data_source_launcher.py`: pre-launch local file selection, validation preview and confirmation.
-- `visual_modes.py`: hierarchy and network layouts.
-- `simulation_views.py`: before/after visual comparison.
-- `alternatives.py`: separate Parallel Coordinates and Sunburst alternatives.
-- `tests/`: graph, simulation, alternative and import validation tests.
-- `TEST_WINDOWS.bat` and `GENERATE_ALTERNATIVES_WINDOWS.bat`: reproduce the tests and alternatives.
+   ```powershell
+   py -3.13 -m pip install -r requirements.txt
+   ```
 
-## Limitations and safety
+4. Start the application:
 
-Use the bundled dataset for classroom demonstrations and any public cloud deployment. The generic importer supports **only documented explicit object and edge schemas**, not arbitrary Active Directory JSON. The local importer does not change real directory data. The analysis models directed graph reachability and may omit prerequisites of real-world permissions. Data source selection happens before startup to avoid mixing datasets between sessions. Treat actual organizational exports as confidential and do not upload them into a publicly hosted instance.
+   ```powershell
+   py -3.13 app.py
+   ```
 
-This is a **candidate for local acceptance testing**, not the final Blackboard submission. Its code-level tests passed, but end-to-end dashboard browser interactions require checking on your laptop.
+5. Open **http://127.0.0.1:8050** in your browser.
+
+Alternatively, run `START_WINDOWS.bat` to set up a virtual environment and launch the application.
+
+## Loading a Dataset
+
+The application starts with the bundled sample data. To use another dataset, open **Data Source** in the dashboard, choose a compatible JSON or BloodHound ZIP file, review the preview, and select **Load Dataset**. Select **Use Sample Dataset** to return to the example data.
+
+The expected generic JSON structure is documented in [GENERIC_JSON_FORMAT.md](GENERIC_JSON_FORMAT.md), with an example in [import_examples/generic_company_demo.json](import_examples/generic_company_demo.json).
+
+## Project Structure
+
+| File or folder | Purpose |
+|---|---|
+| `app.py` | Interactive Dash application |
+| `data_engine.py` | Graph construction, paths, reachability, and simulation calculations |
+| `data_import.py` | Dataset validation and import processing |
+| `visual_modes.py` | Network, hierarchy, and radial visualizations |
+| `simulation_views.py` | Before-and-after comparison |
+| `alternatives.py` | Parallel Coordinates and Sunburst |
+| `assets/` | Dashboard styling |
+| `ad_sampledata.zip` | Bundled sample dataset |
+| `import_examples/` | Example generic JSON datasets |
+| `tests/` | Automated tests |
+| `render.yaml` | Cloud deployment configuration |
+
+## Testing
+
+Run `TEST_WINDOWS.bat` to execute the automated tests. Run `GENERATE_ALTERNATIVES_WINDOWS.bat` to generate the alternative visualizations.
+
+See [README_LOCAL_TESTS.md](README_LOCAL_TESTS.md) for the testing workflow and [ALTERNATIVES_AND_EVALUATION.md](ALTERNATIVES_AND_EVALUATION.md) for the design comparison.
+
+## Project Objective
+
+The application supports three connected investigative tasks: **identify reachable privileged targets, explain the relationships that create those paths, and evaluate the effects of selected relationship changes.**
