@@ -237,34 +237,59 @@ def ranking_figure(domain,selected,removed=None):
     fig.update_layout(margin=dict(l=175,r=35,t=18,b=44),height=410,font=dict(size=13,color='#28425d'))
     return fig
 
-def matrix_figure(domain,selected,removed=None,scope="selected"):
+def matrix_figure(domain, selected, removed=None, scope="selected", target=None, target_mode="selected"):
     DATA=active_data()
-    USER_IDS,TARGET_IDS=active_ids()
     rows=scoped_accounts(domain,removed)
     picked=[m for m in rows if m['id'] in (selected or [])]
-    # Stratified overview avoids a solid-color matrix when most top-ranked
-    # accounts reach every indexed target; include partial and unreachable cases.
     high=[m for m in rows if m['targets']>1 and m['id'] not in (selected or [])]
     partial=[m for m in rows if m['targets']==1 and m['id'] not in (selected or [])]
     none=[m for m in rows if m['targets']==0 and m['id'] not in (selected or [])]
     ordered=picked+high[:8]+partial[:6]+none[:5]+high[8:]+partial[6:]+none[5:]
-    shown = picked[:MAX_COMPARE] if scope=='selected' else ordered[:MAX_COMPARE]
-    if not shown or not TARGET_IDS:
-        return chart_shell(go.Figure().add_annotation(text='Select one or more accounts to populate the matrix' if scope=='selected' else 'No graph records in selected scope',showarrow=False))
-    # Recalculate reachability on the temporarily modified graph when simulating a removal.
-    matrix_graph=graph_after_removal(DATA,removed)
-    matrix_distances={t:nx.single_source_shortest_path_length(matrix_graph.reverse(copy=False),t) for t in TARGET_IDS}
-    z=[[int(m['id'] in matrix_distances[t]) for t in TARGET_IDS] for m in shown]
-    hop_text=[[str(matrix_distances[t][m['id']]) if m['id'] in matrix_distances[t] else '—' for t in TARGET_IDS] for m in shown]
-    fig=go.Figure(go.Heatmap(z=z,x=[short(t) for t in TARGET_IDS],y=[m['label'] for m in shown],
+    shown=picked[:MAX_COMPARE] if scope=='selected' else ordered[:MAX_COMPARE]
+    eligible=[k for k,ob in active_extra_targets()
+              if k in DATA['graph'] and (domain=='ALL' or ob['domain'].upper()==(domain or '').upper())]
+    if target and target in DATA['graph'] and target not in eligible:
+        eligible.insert(0,target)
+    if target_mode=='selected':
+        targets=[target] if target in DATA['graph'] else []
+    else:
+        targets=eligible
+    if not shown or not targets:
+        fig=go.Figure()
+        fig.add_annotation(text='Select accounts and a high-value target to compare reachability',
+                           showarrow=False)
+        return chart_shell(fig,340)
+    graph=graph_after_removal(DATA,removed)
+    rev=graph.reverse(copy=False)
+    distances={t:nx.single_source_shortest_path_length(rev,t) for t in targets}
+    cells=[[1 if m['id'] in distances[t] else 0 for t in targets] for m in shown]
+    hop_text=[[str(distances[t][m['id']]) if m['id'] in distances[t] else '—'
+               for t in targets] for m in shown]
+    labels=[]
+    for t in targets:
+        ob=DATA['objects'].get(t,{})
+        label=ob.get('name',t).split('@')[0]
+        if labels.count(label)>0:
+            label=ob.get('name',t)
+        labels.append(label)
+    fig=go.Figure(go.Heatmap(
+        z=cells,x=labels,y=[m['label'] for m in shown],
         text=hop_text,texttemplate='%{text}',textfont=dict(size=12),
-        customdata=[[m['id'] + '|||' + t for t in TARGET_IDS] for m in shown],
-        colorscale=[[0,'#e7eff6'],[.49,'#e7eff6'],[.5,'#178e93'],[1,'#178e93']],zmin=0,zmax=1,showscale=False,
+        customdata=[[m['id']+'|||'+t for t in targets] for m in shown],
+        colorscale=[[0,'#eaf0f6'],[.49,'#eaf0f6'],[.5,'#4ba9a0'],[1,'#4ba9a0']],
+        zmin=0,zmax=1,showscale=False,xgap=3,ygap=3,
         hovertemplate='Account: %{y}<br>Target: %{x}<br>Reachable: %{z}<br>Shortest hops: %{text}<extra></extra>'))
-    fig.update_yaxes(autorange='reversed',tickfont=dict(size=10))
-    fig.update_xaxes(tickangle=-25)
-    fig.update_layout(margin=dict(l=140,r=30,t=38,b=110))
-    return chart_shell(fig,540)
+    fig.update_yaxes(autorange='reversed',tickfont=dict(size=11))
+    fig.update_xaxes(tickangle=-28,tickfont=dict(size=11))
+    fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
+        margin=dict(l=155,r=35,t=25,b=145),height=max(320,min(640,155+len(shown)*31)),
+        width=max(570,190+len(targets)*110),font=dict(family='Arial',size=12,color='#28425d'))
+    if target in targets and target_mode!='selected':
+        index=targets.index(target)
+        fig.add_shape(type='rect',x0=index-.49,x1=index+.49,y0=-.48,y1=len(shown)-.52,
+            line=dict(color='#2b6bb5',width=3),fillcolor='rgba(0,0,0,0)')
+    return fig
+
 
 def dimensions_figure(domain,selected,removed=None):
     scoped=scoped_accounts(domain,removed)
@@ -405,7 +430,7 @@ def serve_layout():
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
          html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
        ],className='matrix-controls'),
-       dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':True},style={'height':'530px'})])
+       html.Div(dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':False}),className='matrix-scroll')])
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('What changes when this relationship record is excluded?'),
