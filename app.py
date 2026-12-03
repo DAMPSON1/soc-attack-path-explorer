@@ -225,10 +225,15 @@ def ranking_figure(domain,selected,removed=None):
     rows=[m for m in scoped_accounts(domain,removed) if m['targets']>0][:12]
     if not rows:
         return chart_shell(go.Figure().add_annotation(text='No accounts reach indexed high-value targets in this scope',showarrow=False))
-    fig=go.Figure(go.Bar(y=[m['label'] for m in rows][::-1],x=[m['targets'] for m in rows][::-1],
+    counts=[m['targets'] for m in rows][::-1]
+    fig=go.Figure(go.Bar(y=[m['label'] for m in rows][::-1],x=counts,
         orientation='h',marker_color=['#326aa6' if m['id'] in (selected or []) else '#5fa6a3' for m in rows][::-1],
+        marker_line_color='#ffffff',marker_line_width=1,
+        text=counts,textposition='outside',cliponaxis=False,
         customdata=[m['id'] for m in rows][::-1],hovertemplate='%{y}<br>Reachable high-value targets: %{x}<extra></extra>'))
-    fig.update_xaxes(title='High-value targets reachable',dtick=1)
+    # Each bar is the actual target count: selected color replaces teal, never stacks.
+    fig.update_layout(barmode='group',bargap=0.24,showlegend=False)
+    fig.update_xaxes(title='High-value targets reachable',dtick=1,range=[0,max(counts)+1.3])
     return chart_shell(fig,365)
 
 def matrix_figure(domain,selected,removed=None,scope="selected"):
