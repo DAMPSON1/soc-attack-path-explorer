@@ -33,7 +33,7 @@ def _paths(data,sources,target,removed):
         return {}
 
 
-def comparison_figure(data,sources,target,removed=None):
+def comparison_figure(data,sources,target,removed=None,focus=None):
     """Graphically compare actual displayed paths before and after an optional removal.
 
     Both halves share an identical node placement so changes are visible without
@@ -52,6 +52,16 @@ def comparison_figure(data,sources,target,removed=None):
     if not union:
         fig=go.Figure();fig.add_annotation(text='Choose an account and target to compare their paths.',showarrow=False)
         return fig
+    focused_edges=set()
+    if focus:
+        try:
+            focus_src, focus_no=focus.rsplit('|||',1)
+            focus_paths=changed.get(focus_src,[])
+            if 0 <= int(focus_no) < len(focus_paths):
+                selected_path=focus_paths[int(focus_no)]
+                focused_edges=set(zip(selected_path,selected_path[1:]))
+        except (ValueError,TypeError):
+            focused_edges=set()
     edges0={(a,b) for p in paths0 for a,b in zip(p,p[1:]) if a in union and b in union}
     edges1={(a,b) for p in paths1 for a,b in zip(p,p[1:]) if a in union and b in union}
     depth={}
@@ -71,12 +81,20 @@ def comparison_figure(data,sources,target,removed=None):
     for panel,edges,paths in [(1,edges0,paths0),(2,edges1,paths1)]:
         for a,b in sorted(edges):
             x0,y0=pos[a];x1,y1=pos[b]
-            fig.add_trace(go.Scatter(x=[x0,x1],y=[y0,y1],mode='lines',line=dict(color='#418f83',width=2.3),hoverinfo='skip',showlegend=False),row=1,col=panel)
-            # Visible arrows reinforce directed semantics on the diagram.
+            emphasized=(panel==2 and (a,b) in focused_edges)
+            muted=(panel==2 and bool(focused_edges) and not emphasized)
+            color='#168f82' if emphasized else '#9eafbf' if muted else '#468d85'
+            width=4.6 if emphasized else 1.5 if muted else 2.5
+            relation_types=sorted({r['relation'] for r in data['edges']
+                                   if r['source']==a and r['target']==b})
+            description='<br>'.join(relation_types[:5])
+            fig.add_trace(go.Scatter(x=[x0,x1],y=[y0,y1],mode='lines',
+                line=dict(color=color,width=width),
+                hovertemplate=description+'<extra></extra>',showlegend=False),row=1,col=panel)
             ref='x' if panel==1 else 'x2'; yr='y' if panel==1 else 'y2'
             fig.add_annotation(x=x1,y=y1,ax=x0+(x1-x0)*.62,ay=y0+(y1-y0)*.62,
                                xref=ref,yref=yr,axref=ref,ayref=yr,showarrow=True,
-                               arrowcolor='#418f83',arrowwidth=1.7,arrowsize=1.0,arrowhead=2)
+                               arrowcolor=color,arrowwidth=max(1.3,width*.65),arrowsize=1,arrowhead=2)
         labels=[];colors=[];hover=[];xs=[];ys=[];sizes=[]
         visible={n for p in paths for n in p}
         for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
@@ -102,12 +120,17 @@ def comparison_figure(data,sources,target,removed=None):
                 midx=(xa+xb)/2;midy=(ya+yb)/2
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
-                        line=dict(color='#c6574f',width=3,dash='dash'),
-                        hovertemplate='Removed relationship record<extra></extra>',
+                        line=dict(color='#c6574f',width=4,dash='dash'),
+                        hovertemplate='Removed connection<extra></extra>',
+                        showlegend=False),row=1,col=2)
+                else:
+                    fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
+                        line=dict(color='#d39c32',width=3,dash='dot'),
+                        hovertemplate='Another record still supports this connection<extra></extra>',
                         showlegend=False),row=1,col=2)
                 fig.add_annotation(x=midx,y=midy,ax=17,ay=-23,
                     xref='x2',yref='y2',showarrow=True,arrowhead=0,
-                    text=('RECORD REMOVED · pair still connected' if still_present else 'REMOVED EDGE'),
+                    text=('RECORD REMOVED · connection remains' if still_present else 'CONNECTION REMOVED'),
                     font=dict(size=10,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
             else:
                 fig.add_annotation(x=.74,y=1.12,xref='paper',yref='paper',
