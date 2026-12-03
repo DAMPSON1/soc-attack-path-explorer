@@ -156,11 +156,11 @@ def layout_elements(paths, sources, target, mode, removed=None):
  if target in active:depths[target]=max([d for n,d in depths.items() if n!=target],default=0)+1
  groups=collections.defaultdict(list)
  for n in sorted(active,key=lambda v:(depths.get(v,0),short(v))): groups[depths.get(n,0)].append(n)
- width=1160; height=640; stages=max(1,len(groups)-1)
+ width=900; height=420; stages=max(1,len(groups)-1)
  coords={}
  for stage, members in groups.items():
   for j,node in enumerate(members):
-   coords[node]={'x':95+stage*980/stages,'y':height*(j+1)/(len(members)+1)}
+   coords[node]={'x':70+stage*760/stages,'y':height*(j+1)/(len(members)+1)}
  elems=[]
  for id in sorted(active):
   ob=DATA['objects'][id]; typ=ob['type']; shared=counts[id]>=2 and id not in sources and id!=target
@@ -379,7 +379,7 @@ def serve_layout():
        ],className='graph-slider'),
        html.Span('Click a node to focus; reset to restore all paths.',className='hint')
       ],style={'padding':'0 18px 12px','display':'flex','alignItems':'center','flexWrap':'wrap','gap':'8px'}),
-      cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'760px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
+      cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption'),html.Span('Scroll to zoom · Drag canvas to pan · Double-click tab to reset view')]),
       card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
      ]),
@@ -613,7 +613,7 @@ def redraw(sources,target,chosen,removed,mode,domain,hops):
        + 'Simulation only.')
  else:
   sim=f"Baseline: {impact['before_pairs']} reachable account-target pairs. No real AD permissions are modified."
- display_layout=({'name':'breadthfirst','directed':True,'fit':True,'padding':35,'spacingFactor':1.35,'animate':False} if mode=='hierarchy' else {'name':'preset','fit':True,'padding':55,'animate':False} if mode=='target' else {'name':'cose','fit':True,'padding':50,'animate':False,'nodeRepulsion':90000,'idealEdgeLength':95} if mode=='explore' else {'name':chosen or 'preset','fit':True,'padding':100,'spacingFactor':1.5,'directed':True,'animate':False})
+ display_layout=({'name':'breadthfirst','directed':True,'fit':True,'padding':35,'spacingFactor':1.35,'animate':False} if mode=='hierarchy' else {'name':'preset','fit':True,'padding':55,'animate':False} if mode=='target' else {'name':'cose','fit':True,'padding':50,'animate':False,'nodeRepulsion':90000,'idealEdgeLength':95} if mode=='explore' else {'name':chosen or 'preset','fit':True,'padding':40,'spacingFactor':1.3,'directed':True,'animate':False})
  return elements,display_layout,options,cards,steps or 'Choose an account with a route.',stats,caption,sim
 
 
