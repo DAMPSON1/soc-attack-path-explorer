@@ -99,3 +99,18 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .simulation-status{font-size:12px;color:#657b90}
 @media(max-width:1100px){.impact-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:570px){.impact-strip{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact account reachability transitions. */
+.account-delta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.delta-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #dee8f2;border-radius:10px;background:#fbfcfe;min-width:0}
+.delta-account{flex:1;min-width:60px;font-size:12px;color:#203a56;overflow-wrap:anywhere}
+.delta-dot{font-size:19px;line-height:1;color:#a4b3c3}
+.delta-dot.active{color:#2e80ad}
+.delta-dot.kept,.delta-dot.shifted{color:#258c7c}
+.delta-dot.absent{color:#c75d58}
+.delta-arrow{color:#8297ad;font-weight:800}
+.delta-result{font-size:11px;font-weight:750;min-width:94px;text-align:right;color:#49657d}
+.delta-lost{border-left:4px solid #cc6662}
+.delta-shifted{border-left:4px solid #d29b41}
+.delta-kept{border-left:4px solid #3b978a}
+@media(max-width:1050px){.account-delta-grid{grid-template-columns:minmax(0,1fr)}}
