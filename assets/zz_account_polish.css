@@ -39,3 +39,10 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .account-target-count{min-width:18px;text-align:center}
 @media(max-width:1000px){.account-button-grid{grid-template-columns:minmax(0,1fr)!important;max-height:none!important}}
 @media(max-width:500px){.account-button-grid{grid-template-columns:minmax(0,1fr)!important}}
+
+/* Reachability chart belongs under the visualization workspace. */
+.center > .ranking-panel{width:100%;box-sizing:border-box;margin-top:14px;padding:18px 22px}
+.center > .ranking-panel .panel-title{font-size:17px;margin-bottom:8px}
+.center > .ranking-panel .js-plotly-plot,.center > .ranking-panel .dash-graph{width:100%!important}
+.center > .ranking-panel .chart-key{margin-top:2px;color:#61738b;font-size:12px}
+@media(max-width:700px){.center > .ranking-panel{padding:12px 8px}}
