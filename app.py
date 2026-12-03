@@ -363,7 +363,21 @@ def serve_layout():
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other'],className='legend')]),
-      html.Div([html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),html.Span('  Select a node to highlight its neighbors. Reset to show all paths.',className='hint')],style={'padding':'0 18px 10px'}),
+      html.Div([
+       html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
+       html.Label('Relationship labels',className='field-label',style={'marginLeft':'12px'}),
+       dcc.Dropdown(id='edge-label-mode',options=[
+         {'label':'Clear and large','value':'large'},
+         {'label':'Normal','value':'normal'},
+         {'label':'Hide labels','value':'hidden'}],value='large',clearable=False,
+         style={'width':'155px','fontSize':'13px'}),
+       html.Label('Node size',className='field-label',style={'marginLeft':'10px'}),
+       dcc.Dropdown(id='node-scale',options=[
+         {'label':'Compact','value':'compact'},
+         {'label':'Normal','value':'normal'}],value='compact',clearable=False,
+         style={'width':'118px','fontSize':'13px'}),
+       html.Span('Click a node to focus; reset to restore all paths.',className='hint')
+      ],style={'padding':'0 18px 12px','display':'flex','alignItems':'center','flexWrap':'wrap','gap':'8px'}),
       cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'610px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption'),html.Span('Scroll to zoom · Drag canvas to pan · Double-click tab to reset view')]),
       card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
@@ -608,9 +622,33 @@ def remember_node_focus(tapped,clear,elements):
     if ctx.triggered_id=='clear-highlight' or 'network.elements' in ctx.triggered_prop_ids:return None
     return tapped.get('id') if tapped else None
 
-@app.callback(Output('network','stylesheet'),Input('node-focus-store','data'),Input('network','elements'))
-def highlight_neighbors(focus,elements):
-    if not focus:return STYLE
+@app.callback(Output('network','stylesheet'),
+ Input('node-focus-store','data'),Input('network','elements'),
+ Input('edge-label-mode','value'),Input('node-scale','value'))
+def highlight_neighbors(focus,elements,label_mode,node_scale):
+    # Visual preferences are applied to the active layout without changing graph data.
+    # Keep type colors and focus highlighting from the base stylesheet.
+    import copy
+    styles=copy.deepcopy(STYLE)
+    if node_scale=='compact':
+        styles.extend([
+            {'selector':'node','style':{'width':29,'height':29,'font-size':12,
+                'text-margin-y':8,'text-max-width':'125px','border-width':2}},
+            {'selector':'.source','style':{'width':32,'height':32,'border-width':3}},
+            {'selector':'.target','style':{'width':39,'height':39,'font-size':12}},
+            {'selector':'.shared','style':{'width':35,'height':35,'border-width':4}},
+            {'selector':'node[kind="Domain"]','style':{'width':48,'height':31}},
+            {'selector':'node[kind="Ou"]','style':{'width':43,'height':28}}
+        ])
+    if label_mode=='hidden':
+        styles.append({'selector':'edge','style':{'text-opacity':0}})
+    elif label_mode=='large':
+        styles.append({'selector':'edge','style':{
+            'font-size':17,'font-weight':700,'color':'#18273c',
+            'text-background-color':'#ffffff','text-background-opacity':1,
+            'text-background-padding':'5px','text-background-shape':'roundrectangle',
+            'text-outline-width':0,'text-opacity':1}})
+    if not focus:return styles
     neighbors={focus};adjacent_edges=set()
     for item in elements or []:
         d=item.get('data',{})
@@ -620,13 +658,14 @@ def highlight_neighbors(focus,elements):
     for elem in elements or []:
         d=elem.get('data',{});eid=d.get('id')
         if 'source' in d:
-            style=({'opacity':1,'line-color':'#e39a2a','target-arrow-color':'#e39a2a','width':5}
-                   if eid in adjacent_edges else {'opacity':.13,'text-opacity':.05})
+            style=({'opacity':1,'line-color':'#d99022','target-arrow-color':'#d99022',
+                    'width':5,'text-opacity':0 if label_mode=='hidden' else 1}
+                   if eid in adjacent_edges else {'opacity':.10,'text-opacity':0})
         else:
-            style=({'opacity':1,'border-color':'#e39a2a','border-width':6}
-                   if eid in neighbors else {'opacity':.13,'text-opacity':.05})
+            style=({'opacity':1,'border-color':'#d99022','border-width':5}
+                   if eid in neighbors else {'opacity':.10,'text-opacity':.04})
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
-    return STYLE+extras
+    return styles+extras
 
 @app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'))
 def details(node,edge,tap):
