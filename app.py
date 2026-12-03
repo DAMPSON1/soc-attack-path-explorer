@@ -354,29 +354,20 @@ def serve_layout():
    html.Div([html.Span('SELECTED ACCOUNTS → TARGET'),html.Strong(id='reached'),html.Small('Changes as you select accounts or a target',className='metric-note')],className='metric')]),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
-    card('01  Investigation scope',[
-     field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
-     field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
-     html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
     card('Select investigation accounts',[
      html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
      dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
      html.Div(id='account-button-grid',className='account-button-grid'),
      html.Div('Blue = selected · click again to remove',className='account-picker-footnote')],cls='panel account-picker-panel'),
+    card('01  Investigation scope',[
+     field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
+     field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
+     html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
    ]),
    html.Main(className='center',children=[
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other'],className='legend')]),
-      html.Div([
-       html.Div('Network display',className='network-display-heading'),
-       html.Div([
-        field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
-        field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
-        field('Maximum hops (radial / explore)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
-       ],className='network-display-grid'),
-       html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
-      ],className='network-display-toolbar'),
       html.Div([
        html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
        html.Div([
@@ -395,6 +386,16 @@ def serve_layout():
       ],style={'padding':'0 18px 12px','display':'flex','alignItems':'center','flexWrap':'wrap','gap':'8px'}),
       cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption'),html.Span('Scroll to zoom · Drag canvas to pan · Double-click tab to reset view')]),
+      html.Div([
+       html.Div('Network display',className='network-display-heading'),
+       html.Div([
+        field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
+        field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
+        field('Max hops (radial / explore)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
+       ],className='network-display-grid'),
+       html.P('Maximum hops limits the number of relationship steps shown from the target in radial mode, or from the first selected account in exploration mode. It does not limit attack-path analysis.',className='hop-explanation'),
+       html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
+      ],className='network-display-toolbar'),
       card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
      ]),
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
