@@ -94,6 +94,46 @@ server.config['MAX_CONTENT_LENGTH']=40 * 1024 * 1024
 server.config['SESSION_COOKIE_HTTPONLY']=True
 server.config['SESSION_COOKIE_SAMESITE']='Lax'
 
+# Interactive alternatives: rendered from the bundled sample dataset.
+# Separate browser pages keep the primary investigation dashboard uncluttered.
+from functools import lru_cache
+from flask import Response
+from alternatives import parallel_coordinates, sunburst
+
+@lru_cache(maxsize=2)
+def _alternative_html(which):
+    if which == 'parallel':
+        figure = parallel_coordinates(BASE_DATA)
+        page_title = 'Parallel Coordinates'
+    elif which == 'sunburst':
+        figure = sunburst(BASE_DATA, ROOT / 'ad_sampledata.zip')
+        page_title = 'Sunburst'
+    else:
+        raise ValueError('Unknown alternative')
+    chart = figure.to_html(full_html=False, include_plotlyjs=True,
+                           config={'responsive': True, 'displaylogo': False})
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>' + page_title + ' | SOC Attack Path Explorer</title>'
+        '<style>body{font-family:Arial,sans-serif;margin:0;background:#f5f7fa;color:#14253c}'
+        'header{background:#132742;color:white;padding:18px 28px;display:flex;justify-content:space-between;align-items:center}'
+        'a{color:inherit}main{margin:24px auto;max-width:1400px;padding:0 20px}'
+        '.plotly-graph-div{width:100%!important}</style></head><body>'
+        '<header><strong>SOC ATTACK PATH EXPLORER · ' + page_title + '</strong>'
+        '<a href="/">Back to dashboard</a></header>'
+        '<main>' + chart + '</main></body></html>'
+    )
+
+@server.route('/alternatives/parallel-coordinates')
+def alternatives_parallel_page():
+    return Response(_alternative_html('parallel'), mimetype='text/html')
+
+@server.route('/alternatives/sunburst')
+def alternatives_sunburst_page():
+    return Response(_alternative_html('sunburst'), mimetype='text/html')
+
+
 def option(seq):
  return [{'label':v['name'],'value':k} for k,v in seq]
 
@@ -267,7 +307,13 @@ def serve_layout():
  return html.Div(className='app',children=[
  html.Header(className='topbar',children=[
   html.Div([html.Div('◈',className='brand-icon'),html.Div([html.Div('SOC ATTACK PATH EXPLORER',className='brand'),html.Div('Investigate privileged-access relationships',className='subbrand')])],className='brand-row'),
-  html.Span(SOURCE_LABEL,className='status')]),
+  html.Div([
+    html.A('Parallel Coordinates',href='/alternatives/parallel-coordinates',target='_blank',
+           style={'color':'#eaf6ff','marginRight':'16px','textDecoration':'underline'}),
+    html.A('Sunburst',href='/alternatives/sunburst',target='_blank',
+           style={'color':'#eaf6ff','marginRight':'20px','textDecoration':'underline'}),
+    html.Span(SOURCE_LABEL,className='status')
+  ],style={'display':'flex','alignItems':'center','gap':'8px','flexWrap':'wrap'})]),
  html.Div(className='content',children=[
   dcc.Location(id='source-refresh',refresh=True),
   html.Details(className='source-panel',open=True,children=[
