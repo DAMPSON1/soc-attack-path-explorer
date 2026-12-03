@@ -316,7 +316,7 @@ def serve_layout():
   ],style={'display':'flex','alignItems':'center','gap':'8px','flexWrap':'wrap'})]),
  html.Div(className='content',children=[
   dcc.Location(id='source-refresh',refresh=True),
-  html.Details(className='source-panel',open=True,children=[
+  html.Details(className='source-panel',open=False,children=[
    html.Summary([html.Span('Data Source',className='source-heading'),html.Span('Current: '+SOURCE_LABEL,className='source-current')]),
    html.Div(className='source-body',children=[
     html.Div(className='source-upload-column',children=[
@@ -365,20 +365,21 @@ def serve_layout():
       html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other'],className='legend')]),
       html.Div([
        html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
-       html.Label('Relationship labels',className='field-label',style={'marginLeft':'12px'}),
-       dcc.Dropdown(id='edge-label-mode',options=[
-         {'label':'Clear and large','value':'large'},
-         {'label':'Normal','value':'normal'},
-         {'label':'Hide labels','value':'hidden'}],value='large',clearable=False,
-         style={'width':'155px','fontSize':'13px'}),
-       html.Label('Node size',className='field-label',style={'marginLeft':'10px'}),
-       dcc.Dropdown(id='node-scale',options=[
-         {'label':'Compact','value':'compact'},
-         {'label':'Normal','value':'normal'}],value='compact',clearable=False,
-         style={'width':'118px','fontSize':'13px'}),
+       html.Div([
+         html.Label('Relationship text size',className='field-label'),
+         dcc.Slider(id='edge-label-size',min=9,max=25,step=1,value=15,
+                    marks={9:'Small',17:'Medium',25:'Large'},tooltip={'placement':'bottom','always_visible':False},
+                    updatemode='drag')
+       ],className='graph-slider'),
+       html.Div([
+         html.Label('Node size',className='field-label'),
+         dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
+                    marks={20:'Small',44:'Medium',70:'Large'},tooltip={'placement':'bottom','always_visible':False},
+                    updatemode='drag')
+       ],className='graph-slider'),
        html.Span('Click a node to focus; reset to restore all paths.',className='hint')
       ],style={'padding':'0 18px 12px','display':'flex','alignItems':'center','flexWrap':'wrap','gap':'8px'}),
-      cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'610px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
+      cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'760px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption'),html.Span('Scroll to zoom · Drag canvas to pan · Double-click tab to reset view')]),
       card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
      ]),
@@ -624,30 +625,30 @@ def remember_node_focus(tapped,clear,elements):
 
 @app.callback(Output('network','stylesheet'),
  Input('node-focus-store','data'),Input('network','elements'),
- Input('edge-label-mode','value'),Input('node-scale','value'))
-def highlight_neighbors(focus,elements,label_mode,node_scale):
-    # Visual preferences are applied to the active layout without changing graph data.
-    # Keep type colors and focus highlighting from the base stylesheet.
+ Input('edge-label-size','value'),Input('node-size','value'))
+def highlight_neighbors(focus,elements,label_size,node_size):
     import copy
     styles=copy.deepcopy(STYLE)
-    if node_scale=='compact':
-        styles.extend([
-            {'selector':'node','style':{'width':29,'height':29,'font-size':12,
-                'text-margin-y':8,'text-max-width':'125px','border-width':2}},
-            {'selector':'.source','style':{'width':32,'height':32,'border-width':3}},
-            {'selector':'.target','style':{'width':39,'height':39,'font-size':12}},
-            {'selector':'.shared','style':{'width':35,'height':35,'border-width':4}},
-            {'selector':'node[kind="Domain"]','style':{'width':48,'height':31}},
-            {'selector':'node[kind="Ou"]','style':{'width':43,'height':28}}
-        ])
-    if label_mode=='hidden':
-        styles.append({'selector':'edge','style':{'text-opacity':0}})
-    elif label_mode=='large':
-        styles.append({'selector':'edge','style':{
-            'font-size':17,'font-weight':700,'color':'#18273c',
-            'text-background-color':'#ffffff','text-background-opacity':1,
-            'text-background-padding':'5px','text-background-shape':'roundrectangle',
-            'text-outline-width':0,'text-opacity':1}})
+    node_size=int(node_size or 34)
+    label_size=int(label_size or 15)
+    # Individual styles preserve node-type colors and the selected focus.
+    styles.extend([
+      {'selector':'node','style':{'width':node_size,'height':node_size,
+          'font-size':max(11,round(node_size*.38)),'text-margin-y':max(7,round(node_size*.25)),
+          'text-max-width':max(100,node_size*3),'border-width':2}},
+      {'selector':'.source','style':{'width':node_size+3,'height':node_size+3,'border-width':3}},
+      {'selector':'.target','style':{'width':node_size+9,'height':node_size+9,
+          'font-size':max(11,round(node_size*.38))}},
+      {'selector':'.shared','style':{'width':node_size+5,'height':node_size+5,'border-width':4}},
+      {'selector':'node[kind="Domain"]','style':{'width':round(node_size*1.4),
+          'height':round(node_size*.9)}},
+      {'selector':'node[kind="Ou"]','style':{'width':round(node_size*1.25),
+          'height':round(node_size*.85)}},
+      {'selector':'edge','style':{'font-size':label_size,'font-weight':600,
+          'color':'#1c3045','text-background-opacity':1,
+          'text-background-padding':max(2,round(label_size*.23)),
+          'text-background-color':'#fff'}}
+    ])
     if not focus:return styles
     neighbors={focus};adjacent_edges=set()
     for item in elements or []:
@@ -658,8 +659,8 @@ def highlight_neighbors(focus,elements,label_mode,node_scale):
     for elem in elements or []:
         d=elem.get('data',{});eid=d.get('id')
         if 'source' in d:
-            style=({'opacity':1,'line-color':'#d99022','target-arrow-color':'#d99022',
-                    'width':5,'text-opacity':0 if label_mode=='hidden' else 1}
+            style=({'opacity':1,'line-color':'#d99022',
+                    'target-arrow-color':'#d99022','width':5,'text-opacity':1}
                    if eid in adjacent_edges else {'opacity':.10,'text-opacity':0})
         else:
             style=({'opacity':1,'border-color':'#d99022','border-width':5}
