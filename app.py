@@ -445,7 +445,7 @@ def serve_layout():
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('What changes when this relationship record is excluded?'),
-       html.P('Choose a relationship from your selected accounts and target, then compare the two networks.',className='hint'),
+       html.P('Choose a permission, then test its removal.',className='hint'),
        html.Div([html.Div([html.Label('Relationship record to remove',className='field-label'),dcc.Dropdown(id='remove-edge',placeholder='Select a connection from the current attack paths',clearable=True)],style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
        html.Div([html.Label('Highlight surviving route',className='field-label'),
@@ -459,9 +459,9 @@ def serve_layout():
          html.Span([html.Span(className='legend-line supported'),' Connection still supported'])
        ],className='simulation-legend'),
        html.Details([html.Summary('Detailed comparison'),
-         html.Div(id='simulation-explanation',className='simulation-explanation')],
-         className='simulation-detail-toggle'),
-       html.Div(id='sim-status',className='simulation-status')
+         html.Div(id='simulation-explanation',className='simulation-explanation'),
+         html.Div(id='sim-status',className='simulation-status')],
+         className='simulation-detail-toggle')
      ])
      ])
     ]),
@@ -628,9 +628,13 @@ def update_simulation_comparison(sources,target,removed,focus):
         after=sum(x['after'] for x in results)
         state=('Access interrupted' if before>0 and after==0 else
                'Alternative access remains' if after>0 else 'Not reachable before')
+        user_ids,target_ids=active_ids()
+        overall=simulation_impact(data,user_ids,target_ids,removed)
         metrics=[('RECORD EXCLUDED',record['relation'],'changed'),
                  ('CONNECTION',f"{len(remaining)} supporting record(s) remain" if remaining else 'Removed','warning' if remaining else 'changed'),
-                 ('REACHABLE ACCOUNTS',f'{before} → {after} of {len(results)}','good' if after<before else 'warning'),
+                 ('SELECTED ACCOUNTS',f'{before} → {after} of {len(results)}','good' if after<before else 'warning'),
+                 ('INDEXED ACCESS PAIRS',f"{overall['before_pairs']} → {overall['after_pairs']}",
+                  'good' if overall['lost_pairs']>0 else 'neutral'),
                  ('RESULT',state,'good' if before>0 and after==0 else 'warning')]
     cards=[html.Div([html.Span(title,className='impact-kicker'),
           html.Strong(value,className='impact-value')],
