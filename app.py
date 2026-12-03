@@ -452,6 +452,7 @@ def serve_layout():
          dcc.Dropdown(id='sim-route',options=[],value=None,clearable=False,placeholder='Choose a route')],
          className='simulation-route-picker'),
        html.Div(id='simulation-impact',className='impact-strip'),
+       html.Div(id='simulation-account-deltas',className='account-delta-grid'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'520px'}),
        html.Div([
          html.Span([html.Span(className='legend-line remaining'),' Highlighted route']),
@@ -597,6 +598,7 @@ def select_simulation_route(sources,target,removed):
 @app.callback(Output('simulation-compare','figure'),
               Output('simulation-explanation','children'),
               Output('simulation-impact','children'),
+              Output('simulation-account-deltas','children'),
               Input('accounts','value'),Input('target','value'),
               Input('removed-store','data'),Input('sim-route','value'))
 def update_simulation_comparison(sources,target,removed,focus):
@@ -605,7 +607,7 @@ def update_simulation_comparison(sources,target,removed,focus):
     fig=comparison_figure(data,sources,target,removed,focus)
     results=path_delta(data,sources,target,removed)
     if not results:
-        return fig,html.P('Select an account and target.'),[]
+        return fig,html.P('Select an account and target.'),[],[]
     rows=[]
     for item in results:
         state=('Route interrupted' if item['interrupted'] else
@@ -639,10 +641,25 @@ def update_simulation_comparison(sources,target,removed,focus):
     cards=[html.Div([html.Span(title,className='impact-kicker'),
           html.Strong(value,className='impact-value')],
           className='impact-card impact-'+tone) for title,value,tone in metrics]
+    changes=[]
+    for item in results:
+        was='●' if item['before'] else '○'
+        now='●' if item['after'] else '○'
+        outcome=('Lost route' if item['interrupted'] else
+                 'Rerouted' if item['rerouted'] else
+                 'Still reachable' if item['after'] else 'Not reachable')
+        tone='lost' if item['interrupted'] else 'shifted' if item['rerouted'] else 'kept' if item['after'] else 'none'
+        changes.append(html.Div([
+            html.B(short(item['source']),className='delta-account'),
+            html.Span(was,className='delta-dot'+(' active' if item['before'] else '')),
+            html.Span('→',className='delta-arrow'),
+            html.Span(now,className='delta-dot'+(' '+tone if item['after'] else ' absent')),
+            html.Span(outcome,className='delta-result')
+          ],className='delta-row delta-'+tone))
     details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),
                 html.Th('After'),html.Th('Result')])),html.Tbody(rows)],className='comparison-table'),
              html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
-    return fig,details,cards
+    return fig,details,cards,changes
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
