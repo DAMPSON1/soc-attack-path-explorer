@@ -1,0 +1,32 @@
+/* SOC Explorer — elevated account picker and cohesive visual refresh */
+:root{--soc-ink:#17283f;--soc-blue:#3068af;--soc-line:#dce6f1;--soc-muted:#5c6f86}
+body{background:#f3f7fc!important;color:var(--soc-ink)}
+.app{background:linear-gradient(180deg,#f4f8fe 0%,#edf3fa 100%);min-height:100vh}
+.topbar{box-shadow:0 6px 22px rgba(14,36,69,.12)}
+.panel,.metric{border:1px solid var(--soc-line)!important;border-radius:16px!important;box-shadow:0 6px 22px rgba(27,54,92,.055)!important;background:white!important}
+.panel-title{letter-spacing:-.025em;color:#172e4b}
+.view-tabs{border-radius:14px 14px 0 0;overflow:hidden}
+.view-tab{font-weight:700!important}
+.view-tab-selected{color:#2465af!important}
+.primary-btn,.secondary-btn{border-radius:10px!important;transition:transform .15s ease,box-shadow .15s ease}
+.primary-btn:hover,.secondary-btn:hover{transform:translateY(-1px)}
+.account-picker-panel{border:1px solid #bed3ed!important;background:linear-gradient(155deg,#fff 0%,#f8fbff 100%)!important}
+.account-picker-help{color:#62758d;font-size:12px;line-height:1.5;margin:1px 0 10px}
+.account-search{box-sizing:border-box;width:100%;border:1px solid #cbd9e9;border-radius:10px;padding:10px 12px;background:#fff;color:#182e4c;font:inherit;font-size:13px;outline:none;margin:0 0 10px}
+.account-search:focus{border-color:#3777c5;box-shadow:0 0 0 3px rgba(55,119,197,.13)}
+.account-button-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:295px;overflow-y:auto;padding:2px 3px 4px 1px}
+.account-chip{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:42px;text-align:left;border:1px solid #d6e3ef;border-radius:11px;background:#fff;color:#243b56;padding:9px 8px;cursor:pointer;box-shadow:0 2px 6px rgba(22,43,72,.035);font-family:inherit;transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
+.account-chip:hover{border-color:#81addb;background:#eff7ff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(24,70,120,.12)}
+.account-chip:focus-visible{outline:3px solid #8fc5ff;outline-offset:2px}
+.account-chip.is-selected{background:linear-gradient(135deg,#245c9e,#397fc5);border-color:#245c9e;color:#fff;box-shadow:0 4px 12px rgba(31,94,157,.19)}
+.account-chip.is-selected:hover{background:#245d9e}
+.account-button-name{display:flex;align-items:center;gap:6px;min-width:0}
+.account-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:750;letter-spacing:.01em}
+.account-dot{font-size:9px;color:#5baaa7;flex:none}
+.is-selected .account-dot{color:#9de4ff}
+.account-target-count{font-size:11px;font-weight:800;border-radius:6px;padding:3px 6px;background:#eaf1f8;color:#365c7d;flex:none}
+.is-selected .account-target-count{background:rgba(255,255,255,.2);color:#fff}
+.account-picker-footnote{font-size:11px;color:#60758c;margin-top:9px}
+.account-picker-empty{padding:14px;color:#6b7c90;font-size:12px;text-align:center}
+@media(max-width:1000px){.account-button-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:245px}}
+@media(max-width:500px){.account-button-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
