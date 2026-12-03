@@ -686,8 +686,8 @@ def account_button_view(domain, selected, query):
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
  Input('reach-matrix','clickData'),
  Input({'type':'account-chip','account':dash.ALL},'n_clicks'),
- State('accounts','value'),State('target','value'),State('main-view','value'),prevent_initial_call=True)
-def linked_select(matrix_click,chip_clicks,accounts,target,current_view):
+ State('accounts','value'),State('target','value'),State('main-view','value'),State('removed-store','data'),prevent_initial_call=True)
+def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed):
     # Clicking a reachable matrix cell opens the corresponding account-to-target network.
     if isinstance(ctx.triggered_id,dict) and ctx.triggered_id.get('type')=='account-chip':
         uid=ctx.triggered_id['account']
@@ -700,7 +700,7 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view):
         if isinstance(item,str) and '|||' in item:
             uid,tid=item.split('|||',1)
             # Unreachable cells have no attack path to display.
-            if not nx.has_path(active_data()['graph'],uid,tid):
+            if not nx.has_path(graph_after_removal(active_data(),removed),uid,tid):
                 return dash.no_update,dash.no_update,dash.no_update
             return [uid],tid,'network-view'
     return dash.no_update,dash.no_update,dash.no_update
