@@ -170,13 +170,23 @@ def layout_elements(paths, sources, target, mode, removed=None):
   if shared: classes.append('shared')
   if id not in depths and id not in sources:classes.append('isolated')
   elems.append({'data':{'id':id,'label':short(id),'full':name(id),'kind':typ,'domain':ob['domain'],'description':ob['description'],'shared':counts[id]},'position':coords[id],'classes':' '.join(classes)})
- seen=set()
+ records_by_pair=collections.defaultdict(list)
  for e in DATA['edges']:
   a,b=e['source'],e['target']
   if e['record_id']==removed or e['relation'] not in TRAVERSABLE:continue
-  if (a,b) not in edgepairs or (a,b) in seen:continue
-  seen.add((a,b))
-  elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,'relation':e['relation'],'label':e['relation'],'evidence':e['evidence']},'classes':'link'})
+  if (a,b) in edgepairs:
+   records_by_pair[(a,b)].append(e)
+ attention={'GenericAll','WriteDacl','WriteOwner','AddMember','GetChangesAll','AdminTo','ForceChangePassword'}
+ for (a,b),records in records_by_pair.items():
+  relations=list(dict.fromkeys(e['relation'] for e in records))
+  label=(relations[0]+' ×'+str(len(records)) if len(relations)==1 and len(records)>1
+         else relations[0] if len(relations)==1 else relations[0]+' +'+str(len(relations)-1))
+  needs_review=any(r in attention for r in relations)
+  elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,
+    'relation':relations[0], 'relations':relations, 'record_ids':[e['record_id'] for e in records],
+    'record_count':len(records),'label':label,'evidence':records[0]['evidence'],
+    'review':needs_review},
+    'classes':'link'+(' review-link' if needs_review else '')})
  return elems,counts
 
 STYLE=[
@@ -190,6 +200,7 @@ STYLE=[
  {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#e59b33','width':70,'height':44}},
  {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#14b8a6','width':60,'height':37}},
  {'selector':'node[kind="Computer"]','style':{'shape':'rectangle'}},
+ {'selector':'edge.review-link','style':{'line-color':'#cd9746','target-arrow-color':'#cd9746','width':4}},
  {'selector':'.dimmed','style':{'opacity':0.10,'text-opacity':0.05}},
  {'selector':'.spotlight','style':{'border-color':'#f59e0b','border-width':7,'opacity':1}},
  {'selector':'edge.spotlight','style':{'line-color':'#f59e0b','target-arrow-color':'#f59e0b','width':5,'opacity':1}},
@@ -237,34 +248,59 @@ def ranking_figure(domain,selected,removed=None):
     fig.update_layout(margin=dict(l=175,r=35,t=18,b=44),height=410,font=dict(size=13,color='#28425d'))
     return fig
 
-def matrix_figure(domain,selected,removed=None,scope="selected"):
+def matrix_figure(domain, selected, removed=None, scope="selected", target=None, target_mode="selected"):
     DATA=active_data()
-    USER_IDS,TARGET_IDS=active_ids()
     rows=scoped_accounts(domain,removed)
     picked=[m for m in rows if m['id'] in (selected or [])]
-    # Stratified overview avoids a solid-color matrix when most top-ranked
-    # accounts reach every indexed target; include partial and unreachable cases.
     high=[m for m in rows if m['targets']>1 and m['id'] not in (selected or [])]
     partial=[m for m in rows if m['targets']==1 and m['id'] not in (selected or [])]
     none=[m for m in rows if m['targets']==0 and m['id'] not in (selected or [])]
     ordered=picked+high[:8]+partial[:6]+none[:5]+high[8:]+partial[6:]+none[5:]
-    shown = picked[:MAX_COMPARE] if scope=='selected' else ordered[:MAX_COMPARE]
-    if not shown or not TARGET_IDS:
-        return chart_shell(go.Figure().add_annotation(text='Select one or more accounts to populate the matrix' if scope=='selected' else 'No graph records in selected scope',showarrow=False))
-    # Recalculate reachability on the temporarily modified graph when simulating a removal.
-    matrix_graph=graph_after_removal(DATA,removed)
-    matrix_distances={t:nx.single_source_shortest_path_length(matrix_graph.reverse(copy=False),t) for t in TARGET_IDS}
-    z=[[int(m['id'] in matrix_distances[t]) for t in TARGET_IDS] for m in shown]
-    hop_text=[[str(matrix_distances[t][m['id']]) if m['id'] in matrix_distances[t] else '—' for t in TARGET_IDS] for m in shown]
-    fig=go.Figure(go.Heatmap(z=z,x=[short(t) for t in TARGET_IDS],y=[m['label'] for m in shown],
+    shown=picked[:MAX_COMPARE] if scope=='selected' else ordered[:MAX_COMPARE]
+    eligible=[k for k,ob in active_extra_targets()
+              if k in DATA['graph'] and (domain=='ALL' or ob['domain'].upper()==(domain or '').upper())]
+    if target and target in DATA['graph'] and target not in eligible:
+        eligible.insert(0,target)
+    if target_mode=='selected':
+        targets=[target] if target in DATA['graph'] else []
+    else:
+        targets=eligible
+    if not shown or not targets:
+        fig=go.Figure()
+        fig.add_annotation(text='Select accounts and a high-value target to compare reachability',
+                           showarrow=False)
+        return chart_shell(fig,340)
+    graph=graph_after_removal(DATA,removed)
+    rev=graph.reverse(copy=False)
+    distances={t:nx.single_source_shortest_path_length(rev,t) for t in targets}
+    cells=[[1 if m['id'] in distances[t] else 0 for t in targets] for m in shown]
+    hop_text=[[str(distances[t][m['id']]) if m['id'] in distances[t] else '—'
+               for t in targets] for m in shown]
+    labels=[]
+    for t in targets:
+        ob=DATA['objects'].get(t,{})
+        label=ob.get('name',t).split('@')[0]
+        if labels.count(label)>0:
+            label=ob.get('name',t)
+        labels.append(label)
+    fig=go.Figure(go.Heatmap(
+        z=cells,x=labels,y=[m['label'] for m in shown],
         text=hop_text,texttemplate='%{text}',textfont=dict(size=12),
-        customdata=[[m['id'] + '|||' + t for t in TARGET_IDS] for m in shown],
-        colorscale=[[0,'#e7eff6'],[.49,'#e7eff6'],[.5,'#178e93'],[1,'#178e93']],zmin=0,zmax=1,showscale=False,
+        customdata=[[m['id']+'|||'+t for t in targets] for m in shown],
+        colorscale=[[0,'#eaf0f6'],[.49,'#eaf0f6'],[.5,'#4ba9a0'],[1,'#4ba9a0']],
+        zmin=0,zmax=1,showscale=False,xgap=3,ygap=3,
         hovertemplate='Account: %{y}<br>Target: %{x}<br>Reachable: %{z}<br>Shortest hops: %{text}<extra></extra>'))
-    fig.update_yaxes(autorange='reversed',tickfont=dict(size=10))
-    fig.update_xaxes(tickangle=-25)
-    fig.update_layout(margin=dict(l=140,r=30,t=38,b=110))
-    return chart_shell(fig,540)
+    fig.update_yaxes(autorange='reversed',tickfont=dict(size=11))
+    fig.update_xaxes(tickangle=-28,tickfont=dict(size=11))
+    fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
+        margin=dict(l=155,r=35,t=25,b=145),height=max(320,min(640,155+len(shown)*31)),
+        width=max(570,190+len(targets)*110),font=dict(family='Arial',size=12,color='#28425d'))
+    if target in targets and target_mode!='selected':
+        index=targets.index(target)
+        fig.add_shape(type='rect',x0=index-.49,x1=index+.49,y0=-.48,y1=len(shown)-.52,
+            line=dict(color='#2b6bb5',width=3),fillcolor='rgba(0,0,0,0)')
+    return fig
+
 
 def dimensions_figure(domain,selected,removed=None):
     scoped=scoped_accounts(domain,removed)
@@ -354,20 +390,20 @@ def serve_layout():
    html.Div([html.Span('SELECTED ACCOUNTS → TARGET'),html.Strong(id='reached'),html.Small('Changes as you select accounts or a target',className='metric-note')],className='metric')]),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
-    card('Select investigation accounts',[
-     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
-     dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
-     html.Div(id='account-button-grid',className='account-button-grid'),
-     html.Div('Blue = selected · click again to remove',className='account-picker-footnote')],cls='panel account-picker-panel'),
     card('01  Investigation scope',[
      field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
      field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
      html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
+    card('Select investigation accounts',[
+     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
+     dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
+     html.Div(id='account-button-grid',className='account-button-grid'),
+     html.Div('Number = high-value targets reachable · click to select',className='account-picker-footnote')],cls='panel account-picker-panel'),
    ]),
    html.Main(className='center',children=[
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other'],className='legend')]),
+      html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other  ',html.Span('━',style={'color':'#cd9746'}),' Review permission'],className='legend')]),
       html.Div([
        html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
        html.Div([
@@ -401,20 +437,35 @@ def serve_layout():
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('Which accounts can reach which privileged targets?'),html.P('Each row is an account; each column is a target. Teal = route exists; number = shortest hops. Click a cell to inspect the path.',className='hint'),
        html.Div(id='matrix-selection-summary',className='selection-summary'),html.Button('Open selected path in network',id='open-selected-path',n_clicks=0,className='secondary-btn'),
-       html.Div([html.Label('Accounts to show',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected investigation accounts','value':'selected'},{'label':' Broader comparison sample','value':'overview'}],value='selected',inline=True,labelStyle={'marginRight':'22px'})],className='matrix-controls'),
-       dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':True},style={'height':'530px'})])
+       html.Div([
+         html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
+         html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
+       ],className='matrix-controls'),
+       html.Div(dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':False}),className='matrix-scroll')])
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('What changes when this relationship record is excluded?'),
-       html.P('Choose a relationship from your selected accounts and target, then compare the two networks.',className='hint'),
+       html.P('Choose a permission, then test its removal.',className='hint'),
        html.Div([html.Div([html.Label('Relationship record to remove',className='field-label'),dcc.Dropdown(id='remove-edge',placeholder='Select a connection from the current attack paths',clearable=True)],style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
-       html.Div(id='sim-status',className='simulation-status'),
+       html.Div([html.Label('Highlight surviving route',className='field-label'),
+         dcc.Dropdown(id='sim-route',options=[],value=None,clearable=False,placeholder='Choose a route')],
+         className='simulation-route-picker'),
+       html.Div(id='simulation-impact',className='impact-strip'),
+       html.Div(id='simulation-account-deltas',className='account-delta-grid'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'520px'}),
-       html.Div(id='simulation-explanation',className='simulation-explanation')])
+       html.Div([
+         html.Span([html.Span(className='legend-line remaining'),' Highlighted route']),
+         html.Span([html.Span(className='legend-line removed'),' Removed connection']),
+         html.Span([html.Span(className='legend-line supported'),' Connection still supported'])
+       ],className='simulation-legend'),
+       html.Details([html.Summary('Detailed comparison'),
+         html.Div(id='simulation-explanation',className='simulation-explanation'),
+         html.Div(id='sim-status',className='simulation-status')],
+         className='simulation-detail-toggle')
+     ])
      ])
     ]),
-    card('Accounts by reachable targets',[dcc.Graph(id='rank-chart',config={'displayModeBar':False}),html.Div([html.Span('●',style={'color':'#326aa6'}),' Selected  ·  ',html.Span('●',style={'color':'#5fa6a3'}),' Other accounts',html.Span(' · Bar length = number of privileged targets')],className='chart-key')],cls='panel ranking-panel'),
    ]),
    html.Aside(className='right',children=[
     card('Details on demand',html.Div(id='details',children='Hover over a circle or link for details.'),cls='panel details-panel'),
@@ -508,9 +559,9 @@ def explain_visualization_mode(mode):
     }
     return mode!='paths', explanations.get(mode,'')
 
-@app.callback(Output('rank-chart','figure'),Output('reach-matrix','figure'),Input('domain','value'),Input('accounts','value'),Input('removed-store','data'),Input('matrix-scope','value'))
-def update_comparisons(domain,sources,removed,scope):
- return ranking_figure(domain,sources,removed),matrix_figure(domain,sources,removed,scope or 'selected')
+@app.callback(Output('reach-matrix','figure'),Input('domain','value'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'),Input('matrix-scope','value'),Input('matrix-target-mode','value'))
+def update_comparisons(domain,sources,target,removed,scope,target_mode):
+ return matrix_figure(domain,sources,removed,scope or 'selected',target,target_mode or 'selected')
 
 @app.callback(Output('matrix-selection-summary','children'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
 def describe_selection(sources,target,removed):
@@ -530,26 +581,85 @@ def describe_selection(sources,target,removed):
             flags.append(html.Span(f'{short(src)}: not reachable',className='reach-chip unreachable'))
     return [html.Strong('To '+short(target)+' · '),*flags]
 
-@app.callback(Output('simulation-compare','figure'),Output('simulation-explanation','children'),
- Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
-def update_simulation_comparison(sources,target,removed):
-    DATA=active_data()
+@app.callback(Output('sim-route','options'),Output('sim-route','value'),
+              Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
+def select_simulation_route(sources,target,removed):
+    if not target or not sources:
+        return [],None
+    paths=analyze(active_data(),(sources or [])[:3],target,removed)
+    options=[]
+    for src, routes in paths.items():
+        for index,path in enumerate(routes):
+            options.append({'label':f"{short(src)} · Route {index+1} · {len(path)-1} hops",
+                            'value':f"{src}|||{index}"})
+    return options,options[0]['value'] if options else None
+
+
+@app.callback(Output('simulation-compare','figure'),
+              Output('simulation-explanation','children'),
+              Output('simulation-impact','children'),
+              Output('simulation-account-deltas','children'),
+              Input('accounts','value'),Input('target','value'),
+              Input('removed-store','data'),Input('sim-route','value'))
+def update_simulation_comparison(sources,target,removed,focus):
+    data=active_data()
     sources=(sources or [])[:3]
-    fig=comparison_figure(DATA,sources,target,removed)
-    results=path_delta(DATA,sources,target,removed)
-    if not results:return fig,html.P('Select an account and high-value target to begin.')
+    fig=comparison_figure(data,sources,target,removed,focus)
+    results=path_delta(data,sources,target,removed)
+    if not results:
+        return fig,html.P('Select an account and target.'),[],[]
     rows=[]
     for item in results:
-        fmt=lambda reachable,hops: (f'Reachable · {hops} hops' if reachable else 'Not reachable')
-        status=('All modeled routes interrupted' if item['interrupted'] else
-                'Route length changed' if item['rerouted'] else
-                'Still reachable' if item['after'] else 'Still not reachable')
-        rows.append(html.Tr([html.Td(short(item['source'])),html.Td(fmt(item['before'],item['before_hops'])),
-                             html.Td(fmt(item['after'],item['after_hops'])),html.Td(status)]))
-    heading=html.P('Select a relationship and click Simulate removal.' if removed is None
-                   else 'Updated results after the selected relationship was excluded.',className='hint')
-    return fig,[heading,html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),html.Th('After'),html.Th('Interpretation')])),html.Tbody(rows)],className='comparison-table'),
-                html.P('Graph results use the imported relationship data; displayed routes are a selection of the available paths.',className='hint')]
+        state=('Route interrupted' if item['interrupted'] else
+               'Different shortest route' if item['rerouted'] else
+               'Still reachable' if item['after'] else 'Not reachable')
+        before=f"{item['before_hops']} hops" if item['before'] else 'No route'
+        after=f"{item['after_hops']} hops" if item['after'] else 'No route'
+        rows.append(html.Tr([html.Td(short(item['source'])),
+           html.Td(before),html.Td(after),html.Td(state)]))
+    if removed is None:
+        metrics=[('BASELINE','No record excluded','neutral'),
+                 ('REACHABLE',f"{sum(x['before'] for x in results)} / {len(results)} accounts",'neutral'),
+                 ('ROUTES','Select route above','neutral')]
+    else:
+        record=data['edges'][int(removed)]
+        a,b=record['source'],record['target']
+        remaining=[e for e in data['edges'] if e['record_id']!=int(removed)
+                   and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
+        before=sum(x['before'] for x in results)
+        after=sum(x['after'] for x in results)
+        state=('Access interrupted' if before>0 and after==0 else
+               'Alternative access remains' if after>0 else 'Not reachable before')
+        user_ids,target_ids=active_ids()
+        overall=simulation_impact(data,user_ids,target_ids,removed)
+        metrics=[('RECORD EXCLUDED',record['relation'],'changed'),
+                 ('CONNECTION',f"{len(remaining)} supporting record(s) remain" if remaining else 'Removed','warning' if remaining else 'changed'),
+                 ('SELECTED ACCOUNTS',f'{before} → {after} of {len(results)}','good' if after<before else 'warning'),
+                 ('INDEXED ACCESS PAIRS',f"{overall['before_pairs']} → {overall['after_pairs']}",
+                  'good' if overall['lost_pairs']>0 else 'neutral'),
+                 ('RESULT',state,'good' if before>0 and after==0 else 'warning')]
+    cards=[html.Div([html.Span(title,className='impact-kicker'),
+          html.Strong(value,className='impact-value')],
+          className='impact-card impact-'+tone) for title,value,tone in metrics]
+    changes=[]
+    for item in results:
+        was='●' if item['before'] else '○'
+        now='●' if item['after'] else '○'
+        outcome=('Lost route' if item['interrupted'] else
+                 'Rerouted' if item['rerouted'] else
+                 'Still reachable' if item['after'] else 'Not reachable')
+        tone='lost' if item['interrupted'] else 'shifted' if item['rerouted'] else 'kept' if item['after'] else 'none'
+        changes.append(html.Div([
+            html.B(short(item['source']),className='delta-account'),
+            html.Span(was,className='delta-dot'+(' active' if item['before'] else '')),
+            html.Span('→',className='delta-arrow'),
+            html.Span(now,className='delta-dot'+(' '+tone if item['after'] else ' absent')),
+            html.Span(outcome,className='delta-result')
+          ],className='delta-row delta-'+tone))
+    details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),
+                html.Th('After'),html.Th('Result')])),html.Tbody(rows)],className='comparison-table'),
+             html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
+    return fig,details,cards,changes
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
@@ -574,10 +684,10 @@ def account_button_view(domain, selected, query):
         title=name(m['id'])+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
 
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
- Input('rank-chart','clickData'),Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
+ Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
  Input({'type':'account-chip','account':dash.ALL},'n_clicks'),
  State('accounts','value'),State('target','value'),State('main-view','value'),prevent_initial_call=True)
-def linked_select(rank_click,matrix_click,open_path,chip_clicks,accounts,target,current_view):
+def linked_select(matrix_click,open_path,chip_clicks,accounts,target,current_view):
     # Selection never unexpectedly changes tabs. The matrix has an explicit navigation button.
     if ctx.triggered_id=='open-selected-path':
         return dash.no_update,dash.no_update,'network-view'
@@ -587,9 +697,6 @@ def linked_select(rank_click,matrix_click,open_path,chip_clicks,accounts,target,
         if uid in current:
             return [a for a in current if a!=uid],dash.no_update,dash.no_update
         return ([uid]+current)[:5],dash.no_update,dash.no_update
-    if ctx.triggered_id=='rank-chart' and rank_click:
-        uid=rank_click['points'][0]['customdata']
-        return ([uid]+[a for a in (accounts or []) if a!=uid])[:5],dash.no_update,dash.no_update
     if ctx.triggered_id=='reach-matrix' and matrix_click:
         item=matrix_click['points'][0].get('customdata')
         if isinstance(item,str) and '|||' in item:
@@ -713,14 +820,23 @@ def highlight_neighbors(focus,elements,label_size,node_size):
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
     return styles+extras
 
-@app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'))
-def details(node,edge,tap):
- d = edge if ctx.triggered_id=='network.mouseoverEdgeData' else tap if ctx.triggered_id=='network.tapNodeData' else node
- if not d:d=node or edge or tap
+@app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
+def details(node,edge,tap,tap_edge):
+ d = tap_edge if ctx.triggered_id=='network.tapEdgeData' else edge if ctx.triggered_id=='network.mouseoverEdgeData' else tap if ctx.triggered_id=='network.tapNodeData' else node
+ if not d:d=tap_edge or tap or edge or node
  if not d:return 'Hover over a circle or link to see what it represents.'
  if 'relation' in d:
-  term,definition=GUIDE.get(d['relation'],('Imported relationship','Exact meaning and prerequisites must be checked.'))
-  return [html.Div('RELATIONSHIP',className='kicker'),html.H3(d['relation']),html.P(definition),html.Div([html.B('From: '),short(d['source'])]),html.Div([html.B('To: '),short(d['target'])]),html.P('Source field: '+str(d.get('evidence','')),className='hint')]
+  relations=d.get('relations') or [d['relation']]
+  items=[html.Div([html.B(r),html.Small(' · '+GUIDE.get(r,(r,'Check this permission in context.'))[1])])
+         for r in relations]
+  return [html.Div('RELATIONSHIP RECORDS',className='kicker'),
+          html.H3(str(d.get('record_count',len(relations)))+' record(s)'),
+          html.Div('Review powerful permission' if d.get('review') else 'Membership / relationship',
+                   className='info-pill'),
+          html.Div([html.B('From: '),short(d['source'])]),
+          html.Div([html.B('To: '),short(d['target'])]),
+          html.Div(items,className='relationship-records'),
+          html.P('Amber indicates a permission to review, not a validated risk score.',className='hint')]
  return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
 
 if __name__ == '__main__':

@@ -40,7 +40,7 @@ class ReviewFixes(unittest.TestCase):
   self.assertIn('simulation_record_options(DATA,baseline_paths',code)
   self.assertNotIn('if (e[\'source\'],e[\'target\']) in visible_pairs',code)
 
- def test_matrix_and_bar_clicks_do_not_force_tab_change(self):
+ def test_matrix_and_account_clicks_do_not_force_tab_change(self):
   source=(ROOT/'app.py').read_text();tree=ast.parse(source)
   fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='linked_select')
   code=ast.get_source_segment(source,fn)
@@ -51,6 +51,6 @@ class ReviewFixes(unittest.TestCase):
   source=(ROOT/'app.py').read_text()
   self.assertIn("Output('node-focus-store','data')",source)
   self.assertIn("'network.elements' in ctx.triggered_prop_ids",source)
-  self.assertIn("if not focus:return STYLE",source)
+  self.assertIn("if not focus:return styles",source)
 
 if __name__=='__main__':unittest.main()

@@ -73,3 +73,44 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .network-display-toolbar{margin:10px 18px 14px}
 .hop-explanation{font-size:11px;color:#62758b;line-height:1.45;margin:9px 0 0}
 @media(max-width:620px){.account-button-grid{max-height:240px!important}.network-display-toolbar{margin:10px 9px 14px}}
+
+/* Investigation workflow: visual encoding and linked comparison controls. */
+.matrix-controls{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin:12px 0}
+.matrix-control-group{min-width:210px;flex:1}
+.matrix-control-group label{margin-right:10px;color:#284260}
+.matrix-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border:1px solid #e3ebf4;border-radius:12px;background:#fff}
+.matrix-scroll .dash-graph{width:max-content;min-width:100%}
+.simulation-route-picker{margin:12px 0;max-width:420px}
+.impact-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 14px}
+.impact-card{background:#f8fafc;border:1px solid #dce6f1;border-radius:12px;padding:12px;min-height:72px;display:flex;flex-direction:column;gap:8px}
+.impact-kicker{font-size:10px;font-weight:800;letter-spacing:.07em;color:#60748c}
+.impact-value{font-size:14px;color:#173653;line-height:1.35;overflow-wrap:anywhere}
+.impact-card.impact-good{border-left:4px solid #288e83;background:#f4fbf9}
+.impact-card.impact-changed{border-left:4px solid #c96059;background:#fff9f8}
+.impact-card.impact-warning{border-left:4px solid #d6a044;background:#fffdf6}
+.simulation-legend{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:0 2px 10px;font-size:12px;color:#536a7f}
+.simulation-legend>span{display:inline-flex;align-items:center;gap:6px}
+.legend-line{display:inline-block;width:24px;border-top:4px solid #188d82}
+.legend-line.removed{border-color:#c96059;border-top-style:dashed}
+.legend-line.supported{border-color:#d6a044;border-top-style:dotted}
+.simulation-detail-toggle{margin:10px 0;border:1px solid #dde8f3;border-radius:10px;padding:10px}
+.simulation-detail-toggle summary{color:#376a9f;cursor:pointer;font-size:13px;font-weight:700}
+.simulation-detail-toggle .simulation-explanation{margin-top:12px}
+.simulation-status{font-size:12px;color:#657b90}
+@media(max-width:1100px){.impact-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:570px){.impact-strip{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact account reachability transitions. */
+.account-delta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.delta-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #dee8f2;border-radius:10px;background:#fbfcfe;min-width:0}
+.delta-account{flex:1;min-width:60px;font-size:12px;color:#203a56;overflow-wrap:anywhere}
+.delta-dot{font-size:19px;line-height:1;color:#a4b3c3}
+.delta-dot.active{color:#2e80ad}
+.delta-dot.kept,.delta-dot.shifted{color:#258c7c}
+.delta-dot.absent{color:#c75d58}
+.delta-arrow{color:#8297ad;font-weight:800}
+.delta-result{font-size:11px;font-weight:750;min-width:94px;text-align:right;color:#49657d}
+.delta-lost{border-left:4px solid #cc6662}
+.delta-shifted{border-left:4px solid #d29b41}
+.delta-kept{border-left:4px solid #3b978a}
+@media(max-width:1050px){.account-delta-grid{grid-template-columns:minmax(0,1fr)}}
