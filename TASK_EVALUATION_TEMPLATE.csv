@@ -1,0 +1,8 @@
+Task ID,Task question,Visualization tested,Participant or test case,Correct answer known?,Answer correct?,Completion time seconds,Number of interactions,Observations
+1,Which account reaches the most selected high-value targets?,Network graph,,,,,,
+1,Which account reaches the most selected high-value targets?,Reachability matrix,,,,,,
+1,Which account reaches the most selected high-value targets?,Parallel coordinates,,,,,,
+2,Find a shared intermediate object across two accounts.,Network graph,,,,,,
+2,Find a shared intermediate object across two accounts.,Reachability matrix,,,,,,
+2,Find a shared intermediate object across two accounts.,Parallel coordinates,,,,,,
+3,After removing a chosen relationship record which routes remain?,Coordinated dashboard,,,,,,

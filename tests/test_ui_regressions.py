@@ -1,0 +1,56 @@
+"""Regression tests for presentation bugs found during Windows review."""
+import ast
+from pathlib import Path
+import unittest
+from data_engine import load_data, candidates, analyze, graph_after_removal
+from investigation_options import simulation_record_options
+
+ROOT=Path(__file__).resolve().parents[1]
+class ReviewFixes(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.data=load_data(ROOT/'ad_sampledata.zip')
+  cls.users,cls.targets=candidates(cls.data)
+
+ def test_simulation_options_match_analyzed_paths_independent_of_layout(self):
+  target=self.targets[0][0]
+  selected=[u for u,o in self.users if __import__('networkx').has_path(self.data['graph'],u,target)][:5]
+  baseline=analyze(self.data,selected,target)
+  choices=simulation_record_options(self.data,baseline,lambda u:self.data['objects'][u]['name'].split('@')[0])
+  self.assertTrue(choices,'Selected user paths must offer removable records even if hierarchy layout is active')
+  valid_pairs={(a,b) for paths in baseline.values() for p in paths for a,b in zip(p,p[1:])}
+  self.assertTrue(all((self.data['edges'][e['value']]['source'], self.data['edges'][e['value']]['target']) in valid_pairs for e in choices))
+
+ def test_duplicate_records_not_conflated(self):
+  grouped={}
+  for e in self.data['edges']:
+   grouped.setdefault((e['source'],e['target']),[]).append(e)
+  duplicated=next((es for es in grouped.values() if len([e for e in es if e['relation'] in __import__('data_engine').TRAVERSABLE])>=2),None)
+  self.assertIsNotNone(duplicated)
+  removable=next(e['record_id'] for e in duplicated if e['relation'] in __import__('data_engine').TRAVERSABLE)
+  edge=self.data['edges'][removable]
+  self.assertTrue(graph_after_removal(self.data,removable).has_edge(edge['source'],edge['target']))
+
+ def test_ui_callback_uses_layout_independent_baseline_for_simulation_choices(self):
+  source=(ROOT/'app.py').read_text()
+  tree=ast.parse(source)
+  fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='redraw')
+  code=ast.get_source_segment(source,fn)
+  self.assertIn('baseline_paths=analyze(DATA,sources,target,None)',code)
+  self.assertIn('simulation_record_options(DATA,baseline_paths',code)
+  self.assertNotIn('if (e[\'source\'],e[\'target\']) in visible_pairs',code)
+
+ def test_matrix_and_bar_clicks_do_not_force_tab_change(self):
+  source=(ROOT/'app.py').read_text();tree=ast.parse(source)
+  fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='linked_select')
+  code=ast.get_source_segment(source,fn)
+  self.assertIn("ctx.triggered_id=='open-selected-path'",code)
+  self.assertEqual(code.count("'network-view'"),1)
+
+ def test_node_highlight_can_reset_via_store(self):
+  source=(ROOT/'app.py').read_text()
+  self.assertIn("Output('node-focus-store','data')",source)
+  self.assertIn("'network.elements' in ctx.triggered_prop_ids",source)
+  self.assertIn("if not focus:return STYLE",source)
+
+if __name__=='__main__':unittest.main()

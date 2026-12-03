@@ -1,0 +1,121 @@
+"""Before/after graph comparison for exploratory relationship-record removal.
+This visual shows modeled directed reachability, not verified exploitation.
+"""
+import collections
+import networkx as nx
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from data_engine import analyze, graph_after_removal
+
+
+def path_delta(data, sources, target, removed=None):
+    """Summarize path reachability and alternatives for selected starting accounts."""
+    sources=list(dict.fromkeys(sources or []))[:5]
+    original=data['graph']
+    modified=graph_after_removal(data,removed)
+    rows=[]
+    for src in sources:
+        if not target or src not in original or target not in original:
+            continue
+        before=nx.has_path(original,src,target)
+        after=nx.has_path(modified,src,target)
+        old_hops=nx.shortest_path_length(original,src,target) if before else None
+        new_hops=nx.shortest_path_length(modified,src,target) if after else None
+        rows.append({'source':src,'before':before,'after':after,'before_hops':old_hops,'after_hops':new_hops,
+                     'interrupted':before and not after,'rerouted':before and after and old_hops!=new_hops})
+    return rows
+
+
+def _paths(data,sources,target,removed):
+    try:
+        return analyze(data,sources,target,removed,max_paths=3) if target else {}
+    except (nx.NetworkXError, nx.NetworkXNoPath, nx.NodeNotFound):
+        return {}
+
+
+def comparison_figure(data,sources,target,removed=None):
+    """Graphically compare actual displayed paths before and after an optional removal.
+
+    Both halves share an identical node placement so changes are visible without
+    being confounded by a new graph layout. Shows up to three routes per source.
+    """
+    sources=list(dict.fromkeys(sources or []))[:3]
+    baseline=_paths(data,sources,target,None)
+    changed=_paths(data,sources,target,removed)
+    paths0=[p for group in baseline.values() for p in group]
+    paths1=[p for group in changed.values() for p in group]
+    union={n for p in paths0+paths1 for n in p}|set(sources)|({target} if target else set())
+    if len(union)>55:
+        # Focus on shorter paths rather than presenting a misleading dense hairball.
+        kept=(paths0+paths1)[:6]
+        union={n for p in kept for n in p}|set(sources)|({target} if target else set())
+    if not union:
+        fig=go.Figure();fig.add_annotation(text='Choose an account and target to compare their paths.',showarrow=False)
+        return fig
+    edges0={(a,b) for p in paths0 for a,b in zip(p,p[1:]) if a in union and b in union}
+    edges1={(a,b) for p in paths1 for a,b in zip(p,p[1:]) if a in union and b in union}
+    depth={}
+    for p in paths0+paths1:
+        for i,n in enumerate(p):
+            depth[n]=min(i,depth.get(n,i))
+    for s in sources:depth[s]=0
+    if target:depth[target]=max((v for k,v in depth.items() if k!=target),default=0)+1
+    groups=collections.defaultdict(list)
+    for n in union:groups[depth.get(n,0)].append(n)
+    cols=max(1,max(groups))
+    pos={}
+    for level,members in groups.items():
+        for row,node in enumerate(sorted(members,key=lambda x:data['objects'].get(x,{}).get('name',x))):
+            pos[node]=(level/cols,1-(row+1)/(len(members)+1))
+    fig=make_subplots(rows=1,cols=2,subplot_titles=('BEFORE · original graph','AFTER · simulated graph' if removed is not None else 'AFTER · no change selected'),horizontal_spacing=.11)
+    for panel,edges,paths in [(1,edges0,paths0),(2,edges1,paths1)]:
+        for a,b in sorted(edges):
+            x0,y0=pos[a];x1,y1=pos[b]
+            fig.add_trace(go.Scatter(x=[x0,x1],y=[y0,y1],mode='lines',line=dict(color='#418f83',width=2.3),hoverinfo='skip',showlegend=False),row=1,col=panel)
+            # Visible arrows reinforce directed semantics on the diagram.
+            ref='x' if panel==1 else 'x2'; yr='y' if panel==1 else 'y2'
+            fig.add_annotation(x=x1,y=y1,ax=x0+(x1-x0)*.62,ay=y0+(y1-y0)*.62,
+                               xref=ref,yref=yr,axref=ref,ayref=yr,showarrow=True,
+                               arrowcolor='#418f83',arrowwidth=1.7,arrowsize=1.0,arrowhead=2)
+        labels=[];colors=[];hover=[];xs=[];ys=[];sizes=[]
+        visible={n for p in paths for n in p}
+        for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
+            x,y=pos[n];ob=data['objects'].get(n,{})
+            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:13]);hover.append(ob.get('name',n));sizes.append(22 if n==target else 17)
+            colors.append('#d0803d' if n==target else '#438bb4' if n in sources else '#4b998b' if n in visible else '#cdd6dc')
+        fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
+                                 marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
+                                 hovertext=hover,hovertemplate='%{hovertext}<extra></extra>',
+                                 textfont=dict(size=10,color='#182d40'),showlegend=False),row=1,col=panel)
+    # Mark the selected relationship record even when an alternative path keeps
+    # reachability unchanged. A record removal is not always a graph-edge deletion.
+    if removed is not None:
+        try:
+            record=data['edges'][int(removed)]
+        except (TypeError, ValueError, IndexError, KeyError):
+            record=None
+        if record:
+            a,b=record['source'],record['target']
+            still_present=graph_after_removal(data,removed).has_edge(a,b)
+            if a in pos and b in pos:
+                xa,ya=pos[a];xb,yb=pos[b]
+                midx=(xa+xb)/2;midy=(ya+yb)/2
+                if not still_present:
+                    fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
+                        line=dict(color='#c6574f',width=3,dash='dash'),
+                        hovertemplate='Removed relationship record<extra></extra>',
+                        showlegend=False),row=1,col=2)
+                fig.add_annotation(x=midx,y=midy,ax=17,ay=-23,
+                    xref='x2',yref='y2',showarrow=True,arrowhead=0,
+                    text=('RECORD REMOVED · pair still connected' if still_present else 'REMOVED EDGE'),
+                    font=dict(size=10,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
+            else:
+                fig.add_annotation(x=.74,y=1.12,xref='paper',yref='paper',
+                   showarrow=False,text='Selected record excluded; not on displayed sample paths',
+                   font=dict(size=10,color='#a64037'))
+    fig.update_xaxes(visible=False,range=[-.13,1.14],fixedrange=True)
+    fig.update_yaxes(visible=False,range=[-.16,1.14],fixedrange=True)
+    fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
+                      margin=dict(l=16,r=16,t=65,b=15),height=510,font=dict(family='Arial',color='#16283b',size=12),
+                      hovermode='closest',dragmode=False)
+    return fig

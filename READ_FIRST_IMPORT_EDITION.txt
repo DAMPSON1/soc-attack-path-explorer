@@ -1,0 +1,16 @@
+GROUP D — SOC ATTACK PATH EXPLORER — LOCAL IMPORT TEST EDITION
+
+START HERE:
+  1. Extract the entire ZIP.
+  2. Run START_WINDOWS.bat.
+  3. Choose 1 for synthetic BloodHound sample, or 2 to select a local JSON/ZIP.
+  4. Confirm the import preview and visit http://127.0.0.1:8050
+
+See README_LOCAL_TESTS.md for each test and screenshot.
+See GENERIC_JSON_FORMAT.md for required generic JSON structure.
+See import_examples/generic_company_demo.json to test WITHOUT BloodHound.
+See import_examples/invalid_missing_object.json for a rejection test.
+
+The dashboard still requires a local Dash web server (started by the script).
+No company's data should be uploaded to a public cloud demonstration.
+This version is for local acceptance testing, not the final Blackboard submission.

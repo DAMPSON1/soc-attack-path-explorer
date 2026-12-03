@@ -1,0 +1,32 @@
+test_duplicate_ids_rejected (test_data_import.DataImportTests.test_duplicate_ids_rejected) ... ok
+test_generic_import_has_valid_paths_and_containment (test_data_import.DataImportTests.test_generic_import_has_valid_paths_and_containment) ... ok
+test_generic_raw_users_groups_shape (test_data_import.DataImportTests.test_generic_raw_users_groups_shape) ... ok
+test_generic_source_unmodified (test_data_import.DataImportTests.test_generic_source_unmodified) ... ok
+test_invalid_json_rejected (test_data_import.DataImportTests.test_invalid_json_rejected) ... ok
+test_missing_reference_rejected (test_data_import.DataImportTests.test_missing_reference_rejected) ... ok
+test_sample_bloodhound_valid (test_data_import.DataImportTests.test_sample_bloodhound_valid) ... ok
+test_single_bloodhound_json_rejected_with_guidance (test_data_import.DataImportTests.test_single_bloodhound_json_rejected_with_guidance) ... ok
+test_unsupported_relationship_rejected (test_data_import.DataImportTests.test_unsupported_relationship_rejected) ... ok
+test_zip_path_traversal_rejected (test_data_import.DataImportTests.test_zip_path_traversal_rejected) ... ok
+test_damaged_zip_rejected_cleanly (test_data_import.MalformedArchiveTests.test_damaged_zip_rejected_cleanly) ... ok
+test_all_python_sources_parse (test_graph_engine.GraphValidation.test_all_python_sources_parse) ... ok
+test_data_loaded_and_indexed (test_graph_engine.GraphValidation.test_data_loaded_and_indexed) ... ok
+test_graph_edges_match_whitelisted_records (test_graph_engine.GraphValidation.test_graph_edges_match_whitelisted_records) ... ok
+test_known_impactful_record (test_graph_engine.GraphValidation.test_known_impactful_record) ... ok
+test_original_unchanged (test_graph_engine.GraphValidation.test_original_unchanged) ... ok
+test_path_valid_and_respects_direction (test_graph_engine.GraphValidation.test_path_valid_and_respects_direction) ... ok
+test_reachability_not_increasing_after_removal (test_graph_engine.GraphValidation.test_reachability_not_increasing_after_removal) ... ok
+test_remove_only_one_record_parallel_edge_preserved (test_graph_engine.GraphValidation.test_remove_only_one_record_parallel_edge_preserved) ... ok
+test_remove_only_record_eliminates_pair (test_graph_engine.GraphValidation.test_remove_only_record_eliminates_pair) ... ok
+test_simulation_summary_consistent (test_graph_engine.GraphValidation.test_simulation_summary_consistent) ... ok
+test_alternatives_have_actual_chart_data (test_new_visuals.SimulationAndAlternativeTests.test_alternatives_have_actual_chart_data) ... ok
+test_comparison_does_not_depend_on_graph_mutation (test_new_visuals.SimulationAndAlternativeTests.test_comparison_does_not_depend_on_graph_mutation) ... ok
+test_new_python_sources_parse (test_new_visuals.SimulationAndAlternativeTests.test_new_python_sources_parse) ... ok
+test_parallel_record_removal_not_necessarily_disconnect (test_new_visuals.SimulationAndAlternativeTests.test_parallel_record_removal_not_necessarily_disconnect) ... ok
+test_simulation_identifies_changed_reachability (test_new_visuals.SimulationAndAlternativeTests.test_simulation_identifies_changed_reachability) ... ok
+test_simulation_preserves_baseline (test_new_visuals.SimulationAndAlternativeTests.test_simulation_preserves_baseline) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.667s
+
+OK

@@ -1,0 +1,1 @@
+{"objects":[{"id":"U1","name":"Example User","type":"User"},{"id":"G2","name":"DOMAIN ADMINS@EXAMPLE.LOCAL","type":"Group"}],"relationships":[{"source":"U1","target":"DOES-NOT-EXIST","type":"MemberOf"}]}
