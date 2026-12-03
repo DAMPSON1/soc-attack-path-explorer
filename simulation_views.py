@@ -19,10 +19,13 @@ def path_delta(data, sources, target, removed=None):
             continue
         before=nx.has_path(original,src,target)
         after=nx.has_path(modified,src,target)
-        old_hops=nx.shortest_path_length(original,src,target) if before else None
-        new_hops=nx.shortest_path_length(modified,src,target) if after else None
+        original_route=nx.shortest_path(original,src,target) if before else None
+        surviving_route=nx.shortest_path(modified,src,target) if after else None
+        old_hops=len(original_route)-1 if original_route else None
+        new_hops=len(surviving_route)-1 if surviving_route else None
         rows.append({'source':src,'before':before,'after':after,'before_hops':old_hops,'after_hops':new_hops,
-                     'interrupted':before and not after,'rerouted':before and after and old_hops!=new_hops})
+                     'interrupted':before and not after,
+                     'rerouted':before and after and original_route!=surviving_route})
     return rows
 
 
