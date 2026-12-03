@@ -437,9 +437,20 @@ def serve_layout():
        html.P('Choose a relationship from your selected accounts and target, then compare the two networks.',className='hint'),
        html.Div([html.Div([html.Label('Relationship record to remove',className='field-label'),dcc.Dropdown(id='remove-edge',placeholder='Select a connection from the current attack paths',clearable=True)],style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
-       html.Div(id='sim-status',className='simulation-status'),
+       html.Div([html.Label('Highlight surviving route',className='field-label'),
+         dcc.Dropdown(id='sim-route',options=[],value=None,clearable=False,placeholder='Choose a route')],
+         className='simulation-route-picker'),
+       html.Div(id='simulation-impact',className='impact-strip'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'520px'}),
-       html.Div(id='simulation-explanation',className='simulation-explanation')])
+       html.Div([
+         html.Span([html.Span(className='legend-line remaining'),' Highlighted route']),
+         html.Span([html.Span(className='legend-line removed'),' Removed connection']),
+         html.Span([html.Span(className='legend-line supported'),' Connection still supported'])
+       ],className='simulation-legend'),
+       html.Details([html.Summary('Detailed comparison'),
+         html.Div(id='simulation-explanation',className='simulation-explanation')],
+         className='simulation-detail-toggle'),
+       html.Div(id='sim-status',className='simulation-status')
      ])
     ]),
    ]),
@@ -557,26 +568,65 @@ def describe_selection(sources,target,removed):
             flags.append(html.Span(f'{short(src)}: not reachable',className='reach-chip unreachable'))
     return [html.Strong('To '+short(target)+' · '),*flags]
 
-@app.callback(Output('simulation-compare','figure'),Output('simulation-explanation','children'),
- Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
-def update_simulation_comparison(sources,target,removed):
-    DATA=active_data()
+@app.callback(Output('sim-route','options'),Output('sim-route','value'),
+              Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
+def select_simulation_route(sources,target,removed):
+    if not target or not sources:
+        return [],None
+    paths=analyze(active_data(),(sources or [])[:3],target,removed)
+    options=[]
+    for src, routes in paths.items():
+        for index,path in enumerate(routes):
+            options.append({'label':f"{short(src)} · Route {index+1} · {len(path)-1} hops",
+                            'value':f"{src}|||{index}"})
+    return options,options[0]['value'] if options else None
+
+
+@app.callback(Output('simulation-compare','figure'),
+              Output('simulation-explanation','children'),
+              Output('simulation-impact','children'),
+              Input('accounts','value'),Input('target','value'),
+              Input('removed-store','data'),Input('sim-route','value'))
+def update_simulation_comparison(sources,target,removed,focus):
+    data=active_data()
     sources=(sources or [])[:3]
-    fig=comparison_figure(DATA,sources,target,removed)
-    results=path_delta(DATA,sources,target,removed)
-    if not results:return fig,html.P('Select an account and high-value target to begin.')
+    fig=comparison_figure(data,sources,target,removed,focus)
+    results=path_delta(data,sources,target,removed)
+    if not results:
+        return fig,html.P('Select an account and target.'),[]
     rows=[]
     for item in results:
-        fmt=lambda reachable,hops: (f'Reachable · {hops} hops' if reachable else 'Not reachable')
-        status=('All modeled routes interrupted' if item['interrupted'] else
-                'Route length changed' if item['rerouted'] else
-                'Still reachable' if item['after'] else 'Still not reachable')
-        rows.append(html.Tr([html.Td(short(item['source'])),html.Td(fmt(item['before'],item['before_hops'])),
-                             html.Td(fmt(item['after'],item['after_hops'])),html.Td(status)]))
-    heading=html.P('Select a relationship and click Simulate removal.' if removed is None
-                   else 'Updated results after the selected relationship was excluded.',className='hint')
-    return fig,[heading,html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),html.Th('After'),html.Th('Interpretation')])),html.Tbody(rows)],className='comparison-table'),
-                html.P('Graph results use the imported relationship data; displayed routes are a selection of the available paths.',className='hint')]
+        state=('Route interrupted' if item['interrupted'] else
+               'Different shortest route' if item['rerouted'] else
+               'Still reachable' if item['after'] else 'Not reachable')
+        before=f"{item['before_hops']} hops" if item['before'] else 'No route'
+        after=f"{item['after_hops']} hops" if item['after'] else 'No route'
+        rows.append(html.Tr([html.Td(short(item['source'])),
+           html.Td(before),html.Td(after),html.Td(state)]))
+    if removed is None:
+        metrics=[('BASELINE','No record excluded','neutral'),
+                 ('REACHABLE',f"{sum(x['before'] for x in results)} / {len(results)} accounts",'neutral'),
+                 ('ROUTES','Select route above','neutral')]
+    else:
+        record=data['edges'][int(removed)]
+        a,b=record['source'],record['target']
+        remaining=[e for e in data['edges'] if e['record_id']!=int(removed)
+                   and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
+        before=sum(x['before'] for x in results)
+        after=sum(x['after'] for x in results)
+        state=('Access interrupted' if before>0 and after==0 else
+               'Alternative access remains' if after>0 else 'Not reachable before')
+        metrics=[('RECORD EXCLUDED',record['relation'],'changed'),
+                 ('CONNECTION',f"{len(remaining)} supporting record(s) remain" if remaining else 'Removed','warning' if remaining else 'changed'),
+                 ('REACHABLE ACCOUNTS',f'{before} → {after} of {len(results)}','good' if after<before else 'warning'),
+                 ('RESULT',state,'good' if before>0 and after==0 else 'warning')]
+    cards=[html.Div([html.Span(title,className='impact-kicker'),
+          html.Strong(value,className='impact-value')],
+          className='impact-card impact-'+tone) for title,value,tone in metrics]
+    details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),
+                html.Th('After'),html.Th('Result')])),html.Tbody(rows)],className='comparison-table'),
+             html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
+    return fig,details,cards
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
