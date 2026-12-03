@@ -30,3 +30,12 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .account-picker-empty{padding:14px;color:#6b7c90;font-size:12px;text-align:center}
 @media(max-width:1000px){.account-button-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:245px}}
 @media(max-width:500px){.account-button-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Readable account list: one complete name per button, no hidden rows. */
+.account-button-grid{grid-template-columns:minmax(0,1fr)!important;max-height:none!important;overflow:visible!important;gap:6px!important}
+.account-chip{width:100%;min-height:38px;padding:8px 10px;gap:8px}
+.account-button-name{flex:1;min-width:0;align-items:flex-start}
+.account-name{font-size:12px;font-weight:700;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.4;letter-spacing:0}
+.account-target-count{min-width:18px;text-align:center}
+@media(max-width:1000px){.account-button-grid{grid-template-columns:minmax(0,1fr)!important;max-height:none!important}}
+@media(max-width:500px){.account-button-grid{grid-template-columns:minmax(0,1fr)!important}}
