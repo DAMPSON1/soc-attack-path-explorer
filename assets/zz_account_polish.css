@@ -46,3 +46,17 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .center > .ranking-panel .js-plotly-plot,.center > .ranking-panel .dash-graph{width:100%!important}
 .center > .ranking-panel .chart-key{margin-top:2px;color:#61738b;font-size:12px}
 @media(max-width:700px){.center > .ranking-panel{padding:12px 8px}}
+
+/* Network-only display controls and above-the-fold investigation scope. */
+.side > .panel:first-child{margin-top:0}
+.network-display-toolbar{margin:6px 18px 13px;padding:13px 15px 10px;background:#f6f9fe;border:1px solid #dce8f5;border-radius:12px}
+.network-display-heading{font-size:13px;font-weight:800;color:#213c5d;margin-bottom:9px}
+.network-display-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.network-display-grid .field{margin:0;min-width:0}
+.network-display-grid .field-label{display:block;margin-bottom:5px;font-size:12px}
+.network-display-grid .Select-control{border-radius:9px}
+.network-mode-help{margin-top:8px;color:#64778d;font-size:12px}
+.network-mode-help summary{cursor:pointer;font-weight:600;color:#42638a}
+.network-mode-help .hint{padding:7px 0 2px;line-height:1.45}
+@media(max-width:1000px){.network-display-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.network-display-grid{grid-template-columns:1fr}.network-display-toolbar{margin:6px 9px 10px;padding:11px}}
