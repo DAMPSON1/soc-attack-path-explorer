@@ -114,3 +114,21 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .delta-shifted{border-left:4px solid #d29b41}
 .delta-kept{border-left:4px solid #3b978a}
 @media(max-width:1050px){.account-delta-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Simulation: focus attention on the action, comparison and result. */
+.simulation-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0 8px!important}
+.simulation-toolbar .field-label{font-size:12px}
+.simulation-toolbar .button-row{align-items:center;gap:8px}
+.simulation-route-picker{max-width:390px;margin:10px 0 8px}
+.simulation-view .hint{line-height:1.35}
+.impact-strip{grid-template-columns:repeat(3,minmax(0,1fr))!important;margin:8px 0 12px!important}
+.impact-card{min-height:54px!important;padding:10px 12px!important;gap:4px!important}
+.impact-kicker{font-size:10px}
+.impact-value{font-size:14px}
+.account-delta-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 10px}
+.delta-row{padding:7px 9px;gap:5px}
+.delta-result{font-size:10px;min-width:64px}
+.simulation-detail-toggle{margin-top:8px!important;padding:9px 12px!important}
+.simulation-detail-toggle summary{font-size:12px}
+@media(max-width:1100px){.account-delta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.impact-strip,.account-delta-grid{grid-template-columns:minmax(0,1fr)!important}}
