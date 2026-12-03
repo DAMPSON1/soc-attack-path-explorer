@@ -1,4 +1,4 @@
-/* SOC Explorer — elevated account picker and cohesive visual refresh */
+/* Account selector and dashboard styles */
 :root{--soc-ink:#17283f;--soc-blue:#3068af;--soc-line:#dce6f1;--soc-muted:#5c6f86}
 body{background:#f3f7fc!important;color:var(--soc-ink)}
 .app{background:linear-gradient(180deg,#f4f8fe 0%,#edf3fa 100%);min-height:100vh}
