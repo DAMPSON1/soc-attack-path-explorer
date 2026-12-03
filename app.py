@@ -462,6 +462,7 @@ def serve_layout():
          className='simulation-detail-toggle'),
        html.Div(id='sim-status',className='simulation-status')
      ])
+     ])
     ]),
    ]),
    html.Aside(className='right',children=[
