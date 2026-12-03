@@ -234,7 +234,8 @@ def ranking_figure(domain,selected,removed=None):
     # Each bar is the actual target count: selected color replaces teal, never stacks.
     fig.update_layout(barmode='group',bargap=0.24,showlegend=False)
     fig.update_xaxes(title='High-value targets reachable',dtick=1,range=[0,max(counts)+1.3])
-    return chart_shell(fig,365)
+    fig.update_layout(margin=dict(l=175,r=35,t=18,b=44),height=410,font=dict(size=13,color='#28425d'))
+    return fig
 
 def matrix_figure(domain,selected,removed=None,scope="selected"):
     DATA=active_data()
@@ -358,11 +359,10 @@ def serve_layout():
      dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
      html.Div(id='account-button-grid',className='account-button-grid'),
      html.Div('Blue = selected · click again to remove',className='account-picker-footnote')],cls='panel account-picker-panel'),
-    card('Accounts by reachable targets',[dcc.Graph(id='rank-chart',config={'displayModeBar':False}),html.Div([html.Span('●',style={'color':'#326aa6'}),' Selected  ·  ',html.Span('●',style={'color':'#5fa6a3'}),' Other accounts',html.Span(' · Bar length = number of privileged targets')],className='chart-key')],cls='panel ranking-panel'),
     card('01  Investigation scope',[
      field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
      field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
-     field('Starting accounts · choose 2–5',dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True,placeholder='Select accounts'))]),
+     html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
     card('02  Display options',[
      field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
      field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
@@ -408,7 +408,8 @@ def serve_layout():
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'520px'}),
        html.Div(id='simulation-explanation',className='simulation-explanation')])
      ])
-    ])
+    ]),
+    card('Accounts by reachable targets',[dcc.Graph(id='rank-chart',config={'displayModeBar':False}),html.Div([html.Span('●',style={'color':'#326aa6'}),' Selected  ·  ',html.Span('●',style={'color':'#5fa6a3'}),' Other accounts',html.Span(' · Bar length = number of privileged targets')],className='chart-key')],cls='panel ranking-panel'),
    ]),
    html.Aside(className='right',children=[
     card('Details on demand',html.Div(id='details',children='Hover over a circle or link for details.'),cls='panel details-panel'),
