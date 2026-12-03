@@ -44,7 +44,8 @@ class ReviewFixes(unittest.TestCase):
   source=(ROOT/'app.py').read_text();tree=ast.parse(source)
   fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='linked_select')
   code=ast.get_source_segment(source,fn)
-  self.assertIn("ctx.triggered_id=='open-selected-path'",code)
+  self.assertIn("ctx.triggered_id=='reach-matrix'",code)
+  self.assertIn("return [uid],tid,'network-view'",code)
   self.assertEqual(code.count("'network-view'"),1)
 
  def test_node_highlight_can_reset_via_store(self):
