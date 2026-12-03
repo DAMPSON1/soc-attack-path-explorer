@@ -179,7 +179,8 @@ def layout_elements(paths, sources, target, mode, removed=None):
  attention={'GenericAll','WriteDacl','WriteOwner','AddMember','GetChangesAll','AdminTo','ForceChangePassword'}
  for (a,b),records in records_by_pair.items():
   relations=list(dict.fromkeys(e['relation'] for e in records))
-  label=relations[0] if len(relations)==1 else relations[0]+' +'+str(len(relations)-1)
+  label=(relations[0]+' ×'+str(len(records)) if len(relations)==1 and len(records)>1
+         else relations[0] if len(relations)==1 else relations[0]+' +'+str(len(relations)-1))
   needs_review=any(r in attention for r in relations)
   elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,
     'relation':relations[0], 'relations':relations, 'record_ids':[e['record_id'] for e in records],
@@ -402,7 +403,7 @@ def serve_layout():
    html.Main(className='center',children=[
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other'],className='legend')]),
+      html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other  ',html.Span('━',style={'color':'#cd9746'}),' Review permission'],className='legend')]),
       html.Div([
        html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
        html.Div([
@@ -809,6 +810,8 @@ def details(node,edge,tap,tap_edge):
          for r in relations]
   return [html.Div('RELATIONSHIP RECORDS',className='kicker'),
           html.H3(str(d.get('record_count',len(relations)))+' record(s)'),
+          html.Div('Review powerful permission' if d.get('review') else 'Membership / relationship',
+                   className='info-pill'),
           html.Div([html.B('From: '),short(d['source'])]),
           html.Div([html.B('To: '),short(d['target'])]),
           html.Div(items,className='relationship-records'),
