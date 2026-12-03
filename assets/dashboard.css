@@ -108,3 +108,36 @@
 .simulation-toolbar{top:8px;border:1px solid #a4cbd1;background:#f0faf9;z-index:10}
 .simulation-toolbar .Select-control{min-height:40px}
 #simulation-compare{background:#fff}
+
+/* Investigation-first layout */
+.content{max-width:2300px;padding:12px 17px}
+.headline{margin-bottom:9px}
+.headline h1{font-size:22px;margin-bottom:4px}
+.headline p{font-size:12px}
+.metric-row{gap:8px;margin-bottom:10px}
+.metric{padding:8px 13px;border-radius:9px;gap:2px;box-shadow:none}
+.metric span{font-size:9px;letter-spacing:.05em}
+.metric strong{font-size:19px;line-height:1.2}
+.metric-note{font-size:9px;margin:0}
+.source-panel{margin-bottom:10px}
+.source-panel>summary{padding:10px 16px}
+.source-heading{font-size:14px}
+.workspace{gap:10px}
+.canvas-header{padding:12px 16px 9px}
+.canvas-header h3{font-size:18px}
+.graph-slider{flex:1 1 200px;min-width:180px;max-width:290px;padding:3px 4px 4px}
+.graph-slider .field-label{margin:0 0 5px;font-size:12px}
+.graph-slider .rc-slider{margin-bottom:5px}
+.graph-slider .rc-slider-mark-text{font-size:10px;color:#62778b}
+.graph-slider .rc-slider-track{background:#237e96}
+.graph-slider .rc-slider-handle{border-color:#237e96}
+#network{min-height:690px}
+@media(min-width:1421px){
+  .content{max-width:2300px}
+  .workspace{grid-template-columns:minmax(210px,255px) minmax(680px,1fr) minmax(235px,275px);gap:10px}
+}
+@media(min-width:1201px) and (max-width:1420px){
+  .workspace{grid-template-columns:minmax(210px,235px) minmax(560px,1fr) minmax(225px,260px);gap:10px}
+  .right{grid-column:auto;display:flex;flex-direction:column}
+}
+@media(max-width:1200px){.workspace{display:block}}
