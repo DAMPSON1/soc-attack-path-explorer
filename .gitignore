@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+# Private organization data
+local_data/
+private_data/
+real_data/
+*.log
+# Build artifacts
+.pytest_cache/
+alternative_outputs/
