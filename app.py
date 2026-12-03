@@ -435,8 +435,8 @@ def serve_layout():
       card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
      ]),
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='tab-content',children=[html.H3('Which accounts can reach which privileged targets?'),html.P('Each row is an account; each column is a target. Teal = route exists; number = shortest hops. Click a cell to inspect the path.',className='hint'),
-       html.Div(id='matrix-selection-summary',className='selection-summary'),html.Button('Open selected path in network',id='open-selected-path',n_clicks=0,className='secondary-btn'),
+      html.Div(className='tab-content',children=[html.H3('Which accounts can reach which privileged targets?'),html.P('Number = shortest hops · — = no route. Click a numbered cell to open its attack path.',className='hint'),
+       html.Div(id='matrix-selection-summary',className='selection-summary'),
        html.Div([
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
          html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
@@ -684,13 +684,11 @@ def account_button_view(domain, selected, query):
         title=name(m['id'])+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
 
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
- Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
+ Input('reach-matrix','clickData'),
  Input({'type':'account-chip','account':dash.ALL},'n_clicks'),
  State('accounts','value'),State('target','value'),State('main-view','value'),prevent_initial_call=True)
-def linked_select(matrix_click,open_path,chip_clicks,accounts,target,current_view):
-    # Selection never unexpectedly changes tabs. The matrix has an explicit navigation button.
-    if ctx.triggered_id=='open-selected-path':
-        return dash.no_update,dash.no_update,'network-view'
+def linked_select(matrix_click,chip_clicks,accounts,target,current_view):
+    # Clicking a reachable matrix cell opens the corresponding account-to-target network.
     if isinstance(ctx.triggered_id,dict) and ctx.triggered_id.get('type')=='account-chip':
         uid=ctx.triggered_id['account']
         current=list(accounts or [])
@@ -701,7 +699,10 @@ def linked_select(matrix_click,open_path,chip_clicks,accounts,target,current_vie
         item=matrix_click['points'][0].get('customdata')
         if isinstance(item,str) and '|||' in item:
             uid,tid=item.split('|||',1)
-            return ([uid]+[a for a in (accounts or []) if a!=uid])[:5],tid,dash.no_update
+            # Unreachable cells have no attack path to display.
+            if not nx.has_path(active_data()['graph'],uid,tid):
+                return dash.no_update,dash.no_update,dash.no_update
+            return [uid],tid,'network-view'
     return dash.no_update,dash.no_update,dash.no_update
 
 @app.callback(Output('removed-store','data'),Input('remove','n_clicks'),Input('reset','n_clicks'),
