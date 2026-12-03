@@ -34,11 +34,19 @@ class ReviewFixes(unittest.TestCase):
  def test_ui_callback_uses_layout_independent_baseline_for_simulation_choices(self):
   source=(ROOT/'app.py').read_text()
   tree=ast.parse(source)
-  fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='redraw')
+  fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='record_choices')
   code=ast.get_source_segment(source,fn)
-  self.assertIn('baseline_paths=analyze(DATA,sources,target,None)',code)
-  self.assertIn('simulation_record_options(DATA,baseline_paths',code)
+  self.assertIn('baseline=analyze(data,(sources or [])[:5],target,None)',code)
+  self.assertIn('simulation_record_options(data,baseline',code)
   self.assertNotIn('if (e[\'source\'],e[\'target\']) in visible_pairs',code)
+
+ def test_all_records_search_supports_specific_record_id(self):
+  from app import record_choices
+  from data_engine import TRAVERSABLE
+  record=next(e for e in self.data['edges'] if e['relation'] in TRAVERSABLE)
+  result=record_choices('all',str(record['record_id']),[],None,'ALL',None)
+  self.assertTrue(any(x['value']==record['record_id'] for x in result))
+  self.assertEqual(record_choices('all','',[],None,'ALL',None),[])
 
  def test_matrix_and_account_clicks_do_not_force_tab_change(self):
   source=(ROOT/'app.py').read_text();tree=ast.parse(source)
