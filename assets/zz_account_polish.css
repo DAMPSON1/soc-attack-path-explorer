@@ -132,3 +132,21 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .simulation-detail-toggle summary{font-size:12px}
 @media(max-width:1100px){.account-delta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.impact-strip,.account-delta-grid{grid-template-columns:minmax(0,1fr)!important}}
+
+/* Simulation controls: explain why records appear and allow investigator-led search. */
+.record-scope-control{margin:5px 0 10px;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;color:#284b72}
+.record-scope-control label{margin-right:17px;cursor:pointer}
+#record-search-wrap{margin:0 0 10px}
+.record-search-input{width:100%;box-sizing:border-box;border:1px solid #cbd9e9;border-radius:9px;padding:10px 12px;font:inherit;font-size:12px;color:#203a56;background:#fff}
+.record-search-input:focus{outline:2px solid #9dc5ed}
+.record-search-hint,.record-choice-note{display:block;margin-top:4px;font-size:11px;color:#6c7e92;line-height:1.4}
+#simulation-key{margin:12px 0 0}
+.simulation-legend{gap:10px 18px;font-size:11px;line-height:1.5;flex-wrap:wrap}
+.simulation-legend>span{white-space:nowrap}
+.legend-line.remaining{border-color:#2b70b5;border-top-width:5px}
+.legend-line.context-line{border-color:#b6c4d1;border-top-width:3px}
+.legend-line.removed{border-color:#c6574f}
+.legend-line.supported{border-color:#d39c32}
+#simulation-compare{width:100%;min-width:0}
+#simulation-compare .js-plotly-plot,#simulation-compare .plot-container{width:100%!important}
+@media(max-width:700px){.record-scope-control{flex-wrap:wrap}.simulation-legend{gap:7px 11px}}
