@@ -445,22 +445,37 @@ def serve_layout():
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('What changes when this relationship record is excluded?'),
-       html.P('Choose a permission, then test its removal.',className='hint'),
-       html.Div([html.Div([html.Label('Relationship record to remove',className='field-label'),dcc.Dropdown(id='remove-edge',placeholder='Select a connection from the current attack paths',clearable=True)],style={'flex':'1','minWidth':'260px'}),
+       html.Div([
+         dcc.RadioItems(id='record-source',value='paths',inline=True,
+           options=[{'label':' On displayed routes','value':'paths'},
+                    {'label':' Find any record','value':'all'}],
+           labelStyle={'marginRight':'20px'})],className='record-scope-control'),
+       html.Div([dcc.Input(id='record-search',type='search',
+         placeholder='Search name, permission or record number (e.g. 11686)',
+         debounce=True,className='record-search-input'),
+         html.Span('Search all traversable records. Results are not ranked by risk.',
+                   className='record-search-hint')],
+         id='record-search-wrap',style={'display':'none'}),
+       html.Div([html.Div([html.Label('Relationship record to test',className='field-label'),
+         dcc.Dropdown(id='remove-edge',placeholder='Choose an individual permission record',clearable=True),
+         html.Small('Route records are not recommendations. You choose what to test.',
+                    className='record-choice-note')],
+           style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
-       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'480px'}),
+       html.Div([
+         html.Span([html.Span(className='legend-line remaining'),' Selected surviving route']),
+         html.Span([html.Span(className='legend-line context-line'),' Other displayed connections']),
+         html.Span([html.Span(className='legend-line removed'),' Removed connection']),
+         html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
+       ],className='simulation-legend',id='simulation-key'),
+       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
        html.Div([
          html.Label('Explore a remaining route',className='field-label'),
          dcc.Dropdown(id='sim-route',options=[],value=None,clearable=False,placeholder='Select a displayed route')
        ],id='sim-route-panel',className='simulation-route-picker'),
-       html.Details([html.Summary('Investigation details and legend'),
-         html.Div([
-           html.Span([html.Span(className='legend-line remaining'),' Highlighted route']),
-           html.Span([html.Span(className='legend-line removed'),' Removed connection']),
-           html.Span([html.Span(className='legend-line supported'),' Connection still supported'])
-         ],className='simulation-legend'),
+       html.Details([html.Summary('Investigation details'),
          html.Div(id='simulation-explanation',className='simulation-explanation'),
          html.Div(id='sim-status',className='simulation-status')],
          className='simulation-detail-toggle')
@@ -714,12 +729,53 @@ def change_removed(_a,_b,_accounts,_target,edge):
     if ctx.triggered_id=='remove':return int(edge) if edge is not None else dash.no_update
     return dash.no_update
 
+@app.callback(Output('record-search-wrap','style'), Input('record-source','value'))
+def toggle_record_search(mode):
+    return {'display':'block'} if mode=='all' else {'display':'none'}
+
+
+@app.callback(Output('remove-edge','options'),
+    Input('record-source','value'),Input('record-search','value'),
+    Input('accounts','value'),Input('target','value'),Input('domain','value'),
+    State('remove-edge','value'))
+def record_choices(mode,query,sources,target,domain,chosen):
+    data=active_data()
+    if mode!='all':
+        baseline=analyze(data,(sources or [])[:5],target,None) if target else {}
+        return simulation_record_options(data,baseline,short,max_records=220)
+    term=(query or '').strip().casefold()
+    if not term:
+        if chosen is not None and 0<=int(chosen)<len(data['edges']):
+            e=data['edges'][int(chosen)]
+            return [{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
+                     'value':e['record_id']}]
+        return []
+    result=[]
+    tokens=term.split()
+    for e in data['edges']:
+        if e['relation'] not in TRAVERSABLE:continue
+        source=short(e['source'])
+        dest=short(e['target'])
+        searchable=f"{source} {dest} {e['relation']} {e['record_id']}".casefold()
+        if all(t in searchable for t in tokens):
+            result.append({'label':f"{source} → {dest} · {e['relation']} · record #{e['record_id']}",
+                           'value':e['record_id']})
+            if len(result)>=100:break
+    if chosen is not None and all(item['value']!=chosen for item in result):
+        idx=int(chosen)
+        if 0<=idx<len(data['edges']):
+            e=data['edges'][idx]
+            result.insert(0,{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
+                             'value':e['record_id']})
+    return result
+
+
 @app.callback(Output('remove-edge','value'),Input('remove-edge','options'),State('remove-edge','value'),prevent_initial_call=True)
 def clear_invalid_record(options,value):
     valid={opt['value'] for opt in options or []}
     return value if value in valid else None
 
-@app.callback(Output('network','elements'),Output('network','layout'),Output('remove-edge','options'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'))
+@app.callback(Output('network','elements'),Output('network','layout'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'))
 def redraw(sources,target,chosen,removed,mode,domain,hops):
  DATA=active_data()
  ORG_GRAPH=active_org_graph()
@@ -734,14 +790,10 @@ def redraw(sources,target,chosen,removed,mode,domain,hops):
  elif mode=='explore':
   elements,caption_override=explore(DATA,sources[0] if sources else None,domain,hops)
  else:caption_override=None
- # Simulation choices come from actual selected attack paths, not from the display mode.
- # The hierarchy and radial views may contain non-traversable links.
- baseline_paths=analyze(DATA,sources,target,None) if target else {}
  path_elements,_=layout_elements(paths,sources,target,'preset',removed=None)
  selected_links={(e['data']['source'],e['data']['target']):e['data']['relation']
                  for e in path_elements if 'source' in e['data']}
  displayed_links={(e['data']['source'],e['data']['target']) for e in elements if 'source' in e['data']}
- options=simulation_record_options(DATA,baseline_paths,lambda obj_id: short(obj_id),max_records=220)
 
  reachable=sum(bool(pp) for pp in paths.values())
  cards=[];steps=[]
@@ -769,7 +821,7 @@ def redraw(sources,target,chosen,removed,mode,domain,hops):
  else:
   sim=f"Baseline: {impact['before_pairs']} reachable account-target pairs. No real AD permissions are modified."
  display_layout=({'name':'breadthfirst','directed':True,'fit':True,'padding':35,'spacingFactor':1.35,'animate':False} if mode=='hierarchy' else {'name':'preset','fit':True,'padding':55,'animate':False} if mode=='target' else {'name':'cose','fit':True,'padding':50,'animate':False,'nodeRepulsion':90000,'idealEdgeLength':95} if mode=='explore' else {'name':chosen or 'preset','fit':True,'padding':40,'spacingFactor':1.3,'directed':True,'animate':False})
- return elements,display_layout,options,cards,steps or 'Choose an account with a route.',stats,caption,sim
+ return elements,display_layout,cards,steps or 'Choose an account with a route.',stats,caption,sim
 
 
 @app.callback(Output('node-focus-store','data'),Input('network','tapNodeData'),

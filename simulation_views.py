@@ -86,11 +86,14 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
             x0,y0=pos[a];x1,y1=pos[b]
             emphasized=(panel==2 and (a,b) in focused_edges)
             muted=(panel==2 and bool(focused_edges) and not emphasized)
-            color='#168f82' if emphasized else '#9eafbf' if muted else '#468d85'
-            width=4.6 if emphasized else 1.5 if muted else 2.5
-            relation_types=sorted({r['relation'] for r in data['edges']
-                                   if r['source']==a and r['target']==b})
-            description='<br>'.join(relation_types[:5])
+            color='#2b70b5' if emphasized else '#b6c4d1' if muted else '#4d9c92'
+            width=5.5 if emphasized else 2.0 if muted else 3.0
+            records=[r for r in data['edges']
+                     if r['source']==a and r['target']==b
+                     and (panel==1 or r['record_id']!=removed)]
+            description=f"{data['objects'].get(a,{}).get('name',a)} → {data['objects'].get(b,{}).get('name',b)}"
+            description+='<br>'+'<br>'.join(f"{r['relation']} · record #{r['record_id']}" for r in records[:8])
+            if len(records)>8:description+=f"<br>+{len(records)-8} more records"
             fig.add_trace(go.Scatter(x=[x0,x1],y=[y0,y1],mode='lines',
                 line=dict(color=color,width=width),
                 hovertemplate=description+'<extra></extra>',showlegend=False),row=1,col=panel)
@@ -102,12 +105,12 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
         visible={n for p in paths for n in p}
         for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
             x,y=pos[n];ob=data['objects'].get(n,{})
-            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:13]);hover.append(ob.get('name',n));sizes.append(22 if n==target else 17)
+            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:17]);hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
             colors.append('#d0803d' if n==target else '#438bb4' if n in sources else '#4b998b' if n in visible else '#cdd6dc')
         fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
                                  marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
                                  hovertext=hover,hovertemplate='%{hovertext}<extra></extra>',
-                                 textfont=dict(size=10,color='#182d40'),showlegend=False),row=1,col=panel)
+                                 textfont=dict(size=12,color='#182d40'),showlegend=False),row=1,col=panel)
     # Mark the selected relationship record even when an alternative path keeps
     # reachability unchanged. A record removal is not always a graph-edge deletion.
     if removed is not None:
@@ -133,15 +136,15 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         showlegend=False),row=1,col=2)
                 fig.add_annotation(x=midx,y=midy,ax=17,ay=-23,
                     xref='x2',yref='y2',showarrow=True,arrowhead=0,
-                    text=('RECORD REMOVED · connection remains' if still_present else 'CONNECTION REMOVED'),
-                    font=dict(size=10,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
+                    text=('Record removed · connection still supported' if still_present else 'Connection removed'),
+                    font=dict(size=11,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
             else:
                 fig.add_annotation(x=.74,y=1.12,xref='paper',yref='paper',
                    showarrow=False,text='Selected record excluded; not on displayed sample paths',
                    font=dict(size=10,color='#a64037'))
-    fig.update_xaxes(visible=False,range=[-.13,1.14],fixedrange=True)
-    fig.update_yaxes(visible=False,range=[-.16,1.14],fixedrange=True)
+    fig.update_xaxes(visible=False,range=[-.065,1.065],fixedrange=True)
+    fig.update_yaxes(visible=False,range=[-.20,1.18],fixedrange=True)
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-                      margin=dict(l=16,r=16,t=65,b=15),height=510,font=dict(family='Arial',color='#16283b',size=12),
+                      margin=dict(l=20,r=20,t=70,b=35),height=570,font=dict(family='Arial',color='#16283b',size=13),
                       hovermode='closest',dragmode=False)
     return fig
