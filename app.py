@@ -354,15 +354,15 @@ def serve_layout():
    html.Div([html.Span('SELECTED ACCOUNTS → TARGET'),html.Strong(id='reached'),html.Small('Changes as you select accounts or a target',className='metric-note')],className='metric')]),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
-    card('Select investigation accounts',[
-     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
-     dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
-     html.Div(id='account-button-grid',className='account-button-grid'),
-     html.Div('Blue = selected · click again to remove',className='account-picker-footnote')],cls='panel account-picker-panel'),
     card('01  Investigation scope',[
      field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
      field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
      html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
+    card('Select investigation accounts',[
+     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
+     dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
+     html.Div(id='account-button-grid',className='account-button-grid'),
+     html.Div('Number = high-value targets reachable · click to select',className='account-picker-footnote')],cls='panel account-picker-panel'),
    ]),
    html.Main(className='center',children=[
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
@@ -401,7 +401,10 @@ def serve_layout():
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('Which accounts can reach which privileged targets?'),html.P('Each row is an account; each column is a target. Teal = route exists; number = shortest hops. Click a cell to inspect the path.',className='hint'),
        html.Div(id='matrix-selection-summary',className='selection-summary'),html.Button('Open selected path in network',id='open-selected-path',n_clicks=0,className='secondary-btn'),
-       html.Div([html.Label('Accounts to show',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected investigation accounts','value':'selected'},{'label':' Broader comparison sample','value':'overview'}],value='selected',inline=True,labelStyle={'marginRight':'22px'})],className='matrix-controls'),
+       html.Div([
+         html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
+         html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
+       ],className='matrix-controls'),
        dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':True},style={'height':'530px'})])
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
@@ -414,7 +417,6 @@ def serve_layout():
        html.Div(id='simulation-explanation',className='simulation-explanation')])
      ])
     ]),
-    card('Accounts by reachable targets',[dcc.Graph(id='rank-chart',config={'displayModeBar':False}),html.Div([html.Span('●',style={'color':'#326aa6'}),' Selected  ·  ',html.Span('●',style={'color':'#5fa6a3'}),' Other accounts',html.Span(' · Bar length = number of privileged targets')],className='chart-key')],cls='panel ranking-panel'),
    ]),
    html.Aside(className='right',children=[
     card('Details on demand',html.Div(id='details',children='Hover over a circle or link for details.'),cls='panel details-panel'),
@@ -508,9 +510,9 @@ def explain_visualization_mode(mode):
     }
     return mode!='paths', explanations.get(mode,'')
 
-@app.callback(Output('rank-chart','figure'),Output('reach-matrix','figure'),Input('domain','value'),Input('accounts','value'),Input('removed-store','data'),Input('matrix-scope','value'))
-def update_comparisons(domain,sources,removed,scope):
- return ranking_figure(domain,sources,removed),matrix_figure(domain,sources,removed,scope or 'selected')
+@app.callback(Output('reach-matrix','figure'),Input('domain','value'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'),Input('matrix-scope','value'),Input('matrix-target-mode','value'))
+def update_comparisons(domain,sources,target,removed,scope,target_mode):
+ return matrix_figure(domain,sources,removed,scope or 'selected',target,target_mode or 'selected')
 
 @app.callback(Output('matrix-selection-summary','children'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
 def describe_selection(sources,target,removed):
@@ -574,10 +576,10 @@ def account_button_view(domain, selected, query):
         title=name(m['id'])+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
 
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
- Input('rank-chart','clickData'),Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
+ Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
  Input({'type':'account-chip','account':dash.ALL},'n_clicks'),
  State('accounts','value'),State('target','value'),State('main-view','value'),prevent_initial_call=True)
-def linked_select(rank_click,matrix_click,open_path,chip_clicks,accounts,target,current_view):
+def linked_select(matrix_click,open_path,chip_clicks,accounts,target,current_view):
     # Selection never unexpectedly changes tabs. The matrix has an explicit navigation button.
     if ctx.triggered_id=='open-selected-path':
         return dash.no_update,dash.no_update,'network-view'
@@ -587,9 +589,6 @@ def linked_select(rank_click,matrix_click,open_path,chip_clicks,accounts,target,
         if uid in current:
             return [a for a in current if a!=uid],dash.no_update,dash.no_update
         return ([uid]+current)[:5],dash.no_update,dash.no_update
-    if ctx.triggered_id=='rank-chart' and rank_click:
-        uid=rank_click['points'][0]['customdata']
-        return ([uid]+[a for a in (accounts or []) if a!=uid])[:5],dash.no_update,dash.no_update
     if ctx.triggered_id=='reach-matrix' and matrix_click:
         item=matrix_click['points'][0].get('customdata')
         if isinstance(item,str) and '|||' in item:
