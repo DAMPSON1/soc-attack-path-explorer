@@ -1,6 +1,6 @@
 # Group D — Local Installation and Evaluation Checklist
 
-Use this document to test the candidate before building the final report. Do not submit a company dataset or real account names to the instructor or to public hosting.
+Use this checklist to validate the local installation and core application features. Do not submit a company dataset or real account names to the instructor or to public hosting.
 
 ## 0. Prepare the laptop
 
@@ -57,7 +57,7 @@ Use this document to test the candidate before building the final report. Do not
 - [ ] Open both HTML files in the browser. Check captions, labels and interactions. These are **alternatives**, not the primary investigation UI.
 - [ ] Take clear screenshots of both for the evaluation slides.
 
-## 6. Send these screenshots/results back for refinement
+## 6. Test evidence
 
 1. Startup launcher showing the dataset preview (do not include personal paths if sensitive).
 2. Main attack-path view with a selected account and target.
@@ -69,7 +69,7 @@ Use this document to test the candidate before building the final report. Do not
 8. Terminal/test result showing number of automated tests passed.
 9. Parallel Coordinates and Sunburst alternatives.
 
-For each screenshot, mention whether the step **passed** or **failed**, and describe any unexpected behavior. Do not upload real company data here.
+For each test, record its **pass/fail** result and any unexpected behavior. Keep confidential data out of screenshots and reports.
 
 ## Final Blackboard reminder
 
