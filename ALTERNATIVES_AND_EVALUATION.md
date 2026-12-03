@@ -36,7 +36,7 @@ Use at least three reproducible tasks with the same input dataset and measure su
 2. **Reachability overview:** Find two accounts that can reach one target. Compare matrix with graph and parallel-coordinates. Expected observation: the matrix answers membership of the reachable set quickly but requires the network for explanation.
 3. **Simulation:** Remove record 2618 and explain changes to selected-account reachability and population-wide reachable account-target pairs. Check the result against the before/after table and graph-engine tests.
 
-These are **evaluation plans**, not completed user-study claims. Record measured results if an evaluation is actually conducted. Do not invent task-completion times or user preferences.
+These tasks define the evaluation procedure. Record observed results and measurements when testing is conducted.
 
 ## Required individual contribution details
-Add accurate team-member responsibilities to the final slide. Do not invent a division of work: confirm responsibilities with your teammate.
+Document each team member's confirmed responsibilities in the final presentation.
