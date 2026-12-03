@@ -550,19 +550,22 @@ def account_button_view(domain, selected, query):
     selected=set(selected or [])
     query=(query or '').strip().casefold()
     rows=scoped_accounts(domain)
-    ordered=[m for m in rows if m['id'] in selected]
-    ordered.extend(m for m in rows if m['id'] not in selected)
+    # Show the ranked reachable accounts together with any selected identities.
     if query:
-        ordered=[m for m in ordered if query in m['label'].casefold()]
-    ordered=ordered[:18]
+        ordered=[m for m in rows if query in name(m['id']).split('@')[0].casefold()]
+        ordered=ordered[:60]
+    else:
+        ranked=[m for m in rows if m['targets']>0][:12]
+        ranked_ids={m['id'] for m in ranked}
+        ordered=ranked+[m for m in rows if m['id'] in selected and m['id'] not in ranked_ids]
     if not ordered:
         return html.Div('No matching accounts in this domain.',className='account-picker-empty')
     return [html.Button([
-        html.Span([html.Span('●',className='account-dot'),html.Span(m['label'],className='account-name')],className='account-button-name'),
+        html.Span([html.Span('●',className='account-dot'),html.Span(name(m['id']).split('@')[0],className='account-name')],className='account-button-name'),
         html.Span(str(m['targets']),className='account-target-count',title='High-value targets reachable')
       ],id={'type':'account-chip','account':m['id']},n_clicks=0,
         className='account-chip'+(' is-selected' if m['id'] in selected else ''),
-        title=m['label']+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
+        title=name(m['id'])+' · '+str(m['targets'])+' reachable high-value targets') for m in ordered]
 
 @app.callback(Output('accounts','value'),Output('target','value'),Output('main-view','value'),
  Input('rank-chart','clickData'),Input('reach-matrix','clickData'),Input('open-selected-path','n_clicks'),
