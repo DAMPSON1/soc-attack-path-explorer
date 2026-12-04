@@ -31,4 +31,19 @@ def verify_simulation(data):
     fig = comparison_figure(data, sources, target, record_id)
     if not fig.data:
         raise RuntimeError("Simulation QA: before/after graph is empty")
+    # Verify Plotly hover identifies the exact parallel relationship left intact.
+    synthetic={
+        'objects':{'u':{'name':'BM'},'g':{'name':'Administrators'},
+                   't':{'name':'Domain Admins'}},
+        'edges':[
+            {'source':'u','target':'g','relation':'MemberOf','record_id':0},
+            {'source':'g','target':'t','relation':'WriteDacl','record_id':1},
+            {'source':'g','target':'t','relation':'GenericAll','record_id':2}],
+        'graph':nx.DiGraph([('u','g'),('g','t')])
+    }
+    hover_fig=comparison_figure(synthetic,['u'],'t',1)
+    hover_text=' '.join(str(getattr(trace,'hovertemplate',''))
+                        for trace in hover_fig.data)
+    if 'Still supporting this connection:' not in hover_text or 'GenericAll · record #2' not in hover_text:
+        raise RuntimeError('Simulation QA: surviving record missing from hover tooltip')
     return sources, target, record_id
