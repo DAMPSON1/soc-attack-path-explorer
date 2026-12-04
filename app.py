@@ -667,12 +667,25 @@ def update_simulation_comparison(sources,target,removed,focus):
             f"{e['relation']} #{e['record_id']}" for e in remaining[:4])
         if len(remaining)>4:
             remaining_summary+=f" · +{len(remaining)-4} more"
+        original_records=len(remaining)+1
+        record_delta=html.Div([
+            html.Span('RELATIONSHIP RECORDS',className='exposure-kicker'),
+            html.Strong(f'{original_records} → {len(remaining)}',className='exposure-number'),
+            html.Span(f'{record["relation"]} #{record["record_id"]} excluded',
+                      className='exposure-caption')
+        ],className='exposure-measure')
+        path_delta_card=html.Div([
+            html.Span('SELECTED ACCOUNTS REACHING TARGET',className='exposure-kicker'),
+            html.Strong(f'{before_count} → {after_count}',className='exposure-number'),
+            html.Span('Reachability reduced' if after_count<before_count else
+                      'Reachability unchanged',className='exposure-caption')
+        ],className='exposure-measure')
         cards=[html.Div([
             html.Span(outcome,className='simulation-verdict-title'),
-            html.Span(f"{record['relation']} · #{record['record_id']} removed · Reachable accounts {before_count} → {after_count}",
-                      className='simulation-verdict-detail'),
-            html.Span('Still supporting the connection: '+remaining_summary,
-                      className='simulation-verdict-remaining') if remaining else None
+            html.Div([record_delta,path_delta_card],className='exposure-comparison'),
+            html.Span('Remaining: '+remaining_summary,className='simulation-verdict-remaining') if remaining else None,
+            html.Span('A permission record was excluded; real-world risk reduction is not verified.',
+                      className='simulation-verdict-note')
           ],className='simulation-verdict impact-'+tone)]
     changes=[]
     for item in (results if removed is not None and len(results)>1 else []):
@@ -703,7 +716,7 @@ def account_button_view(domain, selected, query):
     rows=scoped_accounts(domain)
     # Show the ranked reachable accounts together with any selected identities.
     if query:
-        ordered=[m for m in rows if query in name(m['id']).split('@')[0].casefold()]
+        ordered=[m for m in rows if query in name(m['id']).casefold() or query in str(active_data()['objects'].get(m['id'],{}).get('domain','')).casefold()]
         ordered=ordered[:60]
     else:
         ranked=[m for m in rows if m['targets']>0][:12]
@@ -711,8 +724,17 @@ def account_button_view(domain, selected, query):
         ordered=ranked+[m for m in rows if m['id'] in selected and m['id'] not in ranked_ids]
     if not ordered:
         return html.Div('No matching accounts in this domain.',className='account-picker-empty')
+    visible_counts=collections.Counter(name(m['id']).split('@')[0].upper() for m in ordered)
     return [html.Button([
-        html.Span([html.Span('●',className='account-dot'),html.Span(name(m['id']).split('@')[0],className='account-name')],className='account-button-name'),
+        html.Span([html.Span('●',className='account-dot'),
+                   html.Span([
+                       html.Span(name(m['id']).split('@')[0],className='account-name'),
+                       html.Span(
+                           str(active_data()['objects'].get(m['id'],{}).get('domain') or
+                               (name(m['id']).split('@',1)[1] if '@' in name(m['id']) else 'Unknown domain')),
+                           className='account-domain')
+                           if visible_counts[name(m['id']).split('@')[0].upper()]>1 else None
+                   ],className='account-identity')],className='account-button-name'),
         html.Span(str(m['targets']),className='account-target-count',title='High-value targets reachable')
       ],id={'type':'account-chip','account':m['id']},n_clicks=0,
         className='account-chip'+(' is-selected' if m['id'] in selected else ''),
