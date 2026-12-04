@@ -1,76 +1,50 @@
-# Group D — Local Installation and Evaluation Checklist
+# Local installation, verification, and final submission checklist
 
-Use this checklist to validate the local installation and core application features. Do not submit a company dataset or real account names to the instructor or to public hosting.
+**Solo presenter:** Eric Amoah Dampson — IFSC 54503 Information Visualization.
 
-## 0. Prepare the laptop
+## A. Run the final project
+1. Extract the entire ZIP into a normal local directory.
+2. Install Python 3.13 with its Windows `py` launcher.
+3. Double-click `START_WINDOWS.bat`; leave the console open. The first run installs dependencies into `.venv`.
+4. In a browser, open `http://127.0.0.1:8050`.
+5. The synthetic sample is loaded automatically. Use the in-app **Data Source** panel to switch between the bundled sample and compatible imported JSON/BloodHound ZIP.
+6. To stop, press Ctrl+C in the console.
 
-1. Install **Python 3.13.x (64-bit)** with `py` launcher and `Add python.exe to PATH`. Earlier project testing used Python 3.13.15. A 3.13.x release should work with the pinned dependency ranges, subject to local test.
-2. Extract the entire project ZIP to a local folder (for example, Documents\SOC_Project). Do not run files from inside ZIP preview.
-3. Double-click `START_WINDOWS.bat` (internet is normally needed on first setup to install libraries).
-4. Select `1` for the synthetic sample, confirm the preview, and type `y` to start.
-5. Visit `http://127.0.0.1:8050` using Chrome or Edge. Keep the command window open.
-6. Close the server with Ctrl+C before switching datasets.
+## B. Test the final UI
+- [ ] Confirm that selecting a domain, target and up to five accounts updates the **Attack-path network**.
+- [ ] Hover a node: verify full object identity/domain; hover a connection: verify permissions and record IDs.
+- [ ] Check that duplicate account names show a domain subtitle where needed.
+- [ ] Open the **Reachability matrix** and click a reachable cell: it should focus the associated account/target in the network.
+- [ ] Open **Before / after simulation**, choose an **On path** relationship record and click **Simulate removal**.
+- [ ] Confirm that the changed record is marked, the diagrams share node positions, and one surviving path is visually emphasized.
+- [ ] A red dashed connection indicates that its modeled link was removed; amber dotted means the link is still supported by remaining records. Hover for exact records and qualitative capability impact.
+- [ ] Confirm the small result strip summarizes the selected reachability effect; the detailed per-account table is under **Investigation details** rather than four repeated cards.
+- [ ] Click **Restore**; confirm original graph/reachability and simulation controls reset correctly.
+- [ ] Run on a standard laptop browser, not only a phone screen. Check responsive layout, labels and hover overlays at presentation resolution.
 
-**Important:** `localhost` is a local Dash server; it does not require external web hosting.
+## C. Validate generic JSON import
+1. In the app's **Data Source** panel, import `import_examples/generic_company_demo.json`.
+2. Check the preview and load the file.
+3. Select Alice and `DOMAIN ADMINS@EXAMPLE.LOCAL`: the modeled path is Alice → HELPDESK → DOMAIN ADMINS.
+4. Select Bob: direct membership path to DOMAIN ADMINS.
+5. Select Carol: no modeled route to DOMAIN ADMINS in the example.
+6. Simulate removing HELPDESK → DOMAIN ADMINS: Alice loses reachability; Bob retains his separate route.
+7. Restore the graph and confirm Alice regains her path.
+8. Return to the synthetic sample via **Use Sample Dataset**.
 
-## 1. Test sample dataset
+## D. Verify alternative visualizations
+- [ ] Run `GENERATE_ALTERNATIVES_WINDOWS.bat` once dependencies are installed.
+- [ ] Open `alternative_outputs/parallel_coordinates.html` and `alternative_outputs/sunburst.html`.
+- [ ] Take **actual screenshots** of the alternatives for the presentation; mark them as alternatives, not the final dashboard.
+- [ ] Document why the alternatives answer different tasks: multivariate comparison versus containment hierarchy versus directed permission-path explanation.
 
-- [ ] Local launcher shows sample input summary and recognized targets.
-- [ ] Dashboard opens with the title **SOC ATTACK PATH EXPLORER** and indicates **Bundled synthetic BloodHound sample**.
-- [ ] Record baseline metrics: 1,718 source object records, 11,935 raw relationships, 5,581 traversable pairs (from the bundled sample); unique indexed objects differ from raw records.
-- [ ] Select a high-value target and a starting account that has a displayed path. Record the selected IDs (synthetic only).
-- [ ] Hover over nodes/edges to inspect descriptions; confirm arrow directions and step-by-step path.
-- [ ] Change to AD hierarchy, target-centered radial and exploration layouts; record what each explains.
+## E. Automated checks and evidence
+- [ ] Run `TEST_WINDOWS.bat` (or `python -m pytest -q`).
+- [ ] Keep the GitHub Actions packaging-check result showing tests and generation of both alternative HTMLs.
+- [ ] Verify the submission ZIP contains `app.py`, `data_engine.py`, `simulation_views.py`, `alternatives.py`, `ad_sampledata.zip`, both generated HTMLs, the data import examples, and setup instructions.
+- [ ] The final presentation/video must show an **actual running** interactive application, not screenshots alone.
+- [ ] Keep total video duration **at or below 25 minutes**. Sole presenter appears on camera for **at least one minute**.
+- [ ] Submit source + bundled data + alternatives + presentation slides + actual video files directly to Blackboard. Repository and website links are additional evidence only.
+- [ ] If using the Render website, keep it running at least until grades are posted. A local ZIP must still work independently.
 
-## 2. Reachability matrix and simulation
-
-- [ ] Select the **Reachability matrix** tab. Verify rows and columns are labeled and colored cells are explained.
-- [ ] Click a matrix cell; confirm it selects the account and target, switching to the attack-path network.
-- [ ] Select the **Before / after simulation** tab, then choose a relationship record from the left panel.
-- [ ] Click **Simulate removal**; inspect original and modified networks and their explanation table.
-- [ ] Confirm a removed edge is not necessarily a lost route if another record or alternative path exists.
-- [ ] Click **Restore** and confirm the original reachability returns.
-
-## 3. Generic JSON test (no BloodHound needed)
-
-- [ ] Stop the app using Ctrl+C. Run `START_WINDOWS.bat`, select **2**, then choose `import_examples\generic_company_demo.json`.
-- [ ] The preview should report 8 objects and 12 relationship entries; three users and one privileged target.
-- [ ] Confirm and open the dashboard. The subtitle should say **Local user-selected dataset**.
-- [ ] Select Alice and `DOMAIN ADMINS@EXAMPLE.LOCAL`: Alice → HELPDESK → DOMAIN ADMINS, two directed hops.
-- [ ] Select Bob: Bob has a direct group membership to DOMAIN ADMINS, one hop.
-- [ ] Select Carol: no modeled path to DOMAIN ADMINS (but another connection exists to a computer).
-- [ ] In hierarchy mode, verify the domain contains Engineering OU and its child objects.
-- [ ] In the matrix, Alice and Bob should show reachable; Carol should not.
-- [ ] Simulate removing HELPDESK → DOMAIN ADMINS: Alice should lose reachability; Bob should remain reachable.
-- [ ] Restore and confirm Alice reaches the target again.
-
-## 4. Negative test
-
-- [ ] Stop the app. Select 2 and try `import_examples\invalid_missing_object.json`.
-- [ ] Confirm the launcher **rejects** the file with a missing-reference error and does not start the dashboard.
-- [ ] Start the application again with option 1 and verify the original sample is unchanged.
-
-## 5. Test the evaluated alternatives
-
-- [ ] Use `TEST_WINDOWS.bat` and verify all automated tests pass.
-- [ ] Run `GENERATE_ALTERNATIVES_WINDOWS.bat` to regenerate `alternative_outputs\parallel_coordinates.html` and `sunburst.html` with the bundled sample.
-- [ ] Open both HTML files in the browser. Check captions, labels and interactions. These are **alternatives**, not the primary investigation UI.
-- [ ] Take clear screenshots of both for the evaluation slides.
-
-## 6. Test evidence
-
-1. Startup launcher showing the dataset preview (do not include personal paths if sensitive).
-2. Main attack-path view with a selected account and target.
-3. Reachability matrix before selecting a cell.
-4. Attack path after clicking a matrix cell.
-5. Before-and-after simulation, plus the explanation table.
-6. AD hierarchy for the generic company demo.
-7. Generic import success preview and negative-import error message.
-8. Terminal/test result showing number of automated tests passed.
-9. Parallel Coordinates and Sunburst alternatives.
-
-For each test, record its **pass/fail** result and any unexpected behavior. Keep confidential data out of screenshots and reports.
-
-## Final Blackboard reminder
-
-Submit source code, all necessary data, alternative implementations, setup guide, slides and videos. The final video needs a live running demonstration, and the professor must be able to run the project independently. The hosted public demo, if used, must stay on **synthetic data** only.
+**Limit:** The modeled permissions and shortest paths support visual analysis, not a verified exploitation or risk-reduction percentage.
