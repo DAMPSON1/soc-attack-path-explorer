@@ -280,3 +280,69 @@ body{background:#f5f1e9!important;color:#263b33!important}
 @media(max-width:720px){
   .network-hover-hint,.simulation-hover-hint{font-size:12px!important;padding:8px!important}
 }
+
+/* Presentation palette: graphite, cool porcelain, deep evergreen.
+   Amber is reserved for permissions needing investigation. */
+:root{
+  --soc-ink:#25363a;--soc-forest:#236154;--soc-copper:#b78636;
+  --soc-stone:#f3f6f6;--soc-line:#d9e2e1;--soc-soft:#f8fafa
+}
+body{background:#f3f6f6!important;color:#25363a!important}
+.topbar{background:#20323a!important;box-shadow:0 2px 12px #12252b1a!important}
+.workspace .panel,.center,.side .panel,.right .panel{
+  background:#ffffff!important;border-color:#dde4e3!important
+}
+.view-tab{background:#f3f6f6!important;color:#42595b!important}
+.view-tab-selected{
+  background:#ffffff!important;color:#21594e!important;
+  border-bottom-color:#377b6d!important;box-shadow:inset 0 -2px 0 #377b6d!important
+}
+.primary-btn,.upload-title{
+  background:#236154!important;border-color:#236154!important;color:#fff!important
+}
+.primary-btn:hover{background:#194b41!important}
+.secondary-btn{
+  background:#f3f6f6!important;color:#294f4b!important;border-color:#cddbd8!important
+}
+.account-chip{background:#fff!important;border-color:#e0e7e5!important;color:#263d40!important}
+.account-chip:hover{background:#f0f6f4!important;border-color:#93b5ac!important}
+.account-chip.is-selected,.account-chip.is-selected:hover{
+  background:#28665b!important;border-color:#28665b!important;
+  color:#fff!important;box-shadow:0 2px 8px #1f534723!important
+}
+.account-domain{color:#617b78!important}
+.account-chip.is-selected .account-domain{color:#e6f4ef!important}
+.tab-content h3,.canvas-header h3,.panel-title,.headline h1{color:#253c41!important}
+.matrix-controls,.simulation-toolbar{
+  background:#f7f9f9!important;border-color:#e2e9e8!important
+}
+.simulation-toolbar{box-shadow:0 2px 8px #173a3b0b!important}
+.matrix-scroll{background:#fff!important;border-color:#e2e9e8!important}
+.matrix-key{color:#385b57!important}
+#network{
+  background:radial-gradient(circle at center,#fff 0%,#f9fbfb 84%,#f4f7f7 100%)!important
+}
+.network-hover-hint,.simulation-hover-hint{
+  background:#edf4f2!important;color:#244f48!important;
+  border-left-color:#398072!important;border-radius:0 5px 5px 0!important;
+  font-weight:700!important;font-size:12px!important;
+  padding:7px 11px!important;margin:5px 0 11px!important
+}
+.simulation-hover-hint{margin:5px 0 14px!important}
+.simulation-legend{color:#49605f!important}
+.edge-hover-card{
+  background:#fff!important;border-color:#bfd6cf!important;
+  border-left-color:#378071!important;box-shadow:0 5px 18px #193d3b19!important
+}
+.edge-hover-heading{color:#244c47!important}
+.edge-hover-list{color:#385958!important}
+.simulation-click-evidence{
+  background:#f3f8f6!important;border-color:#bbd8cd!important;
+  border-left-color:#337e70!important;color:#2d504c!important
+}
+.evidence-impact-note{color:#426256!important}
+.visual-verdict{background:#f3f8f6!important;border-color:#8fbab0!important}
+.visual-verdict .simulation-verdict-title{color:#264840!important}
+.visual-verdict .verdict-capability{color:#8d622f!important}
+.visual-verdict .verdict-reachability{color:#296c61!important}
+.source-current,.source-feedback{background:#f3f7f6!important;color:#375f58!important}
