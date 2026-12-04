@@ -74,7 +74,18 @@ def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48):
         0 if incoming[item[0][0]]==incoming[item[0][1]]+1 else 1,
         incoming[item[0][0]]+incoming[item[0][1]],
         str(item[0])))
-    edges=[(a,b,rel) for (a,b),rel in ranked[:70]]
+    # Include one shortest-path parent edge for each sampled upstream node.
+    required=[]
+    for node in nodes:
+        if node==target:continue
+        options=[((a,b),rel) for (a,b),rel in ranked
+                 if a==node and incoming[b]==incoming[node]-1]
+        if options:required.append(options[0])
+    required_pairs={pair for pair,_ in required}
+    edges=[(a,b,rel) for (a,b),rel in required]
+    edges.extend((a,b,rel) for (a,b),rel in ranked
+                 if (a,b) not in required_pairs) 
+    edges=edges[:max(70,len(required))]
     labelled={target}|{n for n in nodes if incoming[n]==1 and n!=target}
     if len(labelled)>13: labelled={target}|set(sorted(labelled-{target},key=lambda n:objs[n]['name'])[:12])
     elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled)
@@ -110,7 +121,19 @@ def explore(data,focus,domain='ALL',max_hops=2,max_nodes=48):
     ranked=sorted(edge_lookup.items(),key=lambda item:(
         0 if abs(distances[item[0][0]]-distances[item[0][1]])==1 else 1,
         min(distances[item[0][0]],distances[item[0][1]]),str(item[0])))
-    edges=[(a,b,r) for (a,b),r in ranked[:70]]
+    # Keep one connection to the preceding ring for each displayed neighbour.
+    required=[]
+    for node in nodes:
+        if node==focus:continue
+        options=[((a,b),rel) for (a,b),rel in ranked
+                 if ((a==node and distances[b]==distances[node]-1)
+                  or (b==node and distances[a]==distances[node]-1))]
+        if options:required.append(options[0])
+    required_pairs={pair for pair,_ in required}
+    edges=[(a,b,rel) for (a,b),rel in required]
+    edges.extend((a,b,rel) for (a,b),rel in ranked
+                 if (a,b) not in required_pairs)
+    edges=edges[:max(70,len(required))]
     labelled={focus}|{n for n in nodes if distances[n]==1}
     if len(labelled)>13:labelled={focus}|set(sorted(labelled-{focus},key=lambda n:objs[n]['name'])[:12])
     return make_elements(nodes,edges,objs,sources=[focus],labelled_nodes=labelled),f'Exploration · {len(nodes)} sampled objects · {len(edges)} displayed links · up to {max_hops} undirected steps (arrows show original direction) · hover for full identities'
