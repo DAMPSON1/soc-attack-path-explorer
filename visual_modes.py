@@ -24,12 +24,13 @@ def containment_graph(zip_path, objects):
     return g
 
 
-def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(), label_all=False):
+def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(), label_all=False, labelled_nodes=None):
     node_set=set(nodes); source_set=set(sources); shared=set(shared); elements=[]
     for ident in nodes:
         obj=objects.get(ident, {})
         kind=obj.get('type','Unresolved')
-        label=obj.get('name',ident).split('@')[0][:22]
+        label=(obj.get('name',ident).split('@')[0][:22]
+               if labelled_nodes is None or ident in labelled_nodes else '')
         classes=[]
         if ident in source_set: classes.append('source')
         if ident==target:classes.append('target')
@@ -41,7 +42,7 @@ def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(),
     return elements
 
 
-def hierarchy(data, organizational, domain='ALL', max_nodes=165):
+def hierarchy(data, organizational, domain='ALL', max_nodes=85):
     objs=data['objects']; roots=[i for i,o in objs.items() if o['type']=='Domain' and (domain=='ALL' or o['domain'].upper()==domain.upper())]
     if not roots: return [],'No domain nodes found'
     # BFS follows only explicit ContainedBy records; this is a forest, not the permission graph.
@@ -57,7 +58,7 @@ def hierarchy(data, organizational, domain='ALL', max_nodes=165):
     return make_elements(selected,edges,objs),f'AD containment tree · {len(selected)} objects · {len(edges)} explicit containment links (limited to {max_nodes} objects)'
 
 
-def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=135):
+def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48):
     graph=data['graph'];objs=data['objects']
     if not target or target not in graph:return [],'Choose a valid target'
     incoming=nx.single_source_shortest_path_length(graph.reverse(copy=False),target,cutoff=max_hops)
@@ -68,8 +69,15 @@ def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=135):
     for edge in data['edges']:
         a,b=edge['source'],edge['target']
         if a in selected and b in selected and graph.has_edge(a,b):edge_lookup.setdefault((a,b),edge['relation'])
-    edges=[(a,b,rel) for (a,b),rel in edge_lookup.items()]
-    elements=make_elements(nodes,edges,objs,target=target)
+    # Retain connections that step toward the target before contextual cross-links.
+    ranked=sorted(edge_lookup.items(),key=lambda item:(
+        0 if incoming[item[0][0]]==incoming[item[0][1]]+1 else 1,
+        incoming[item[0][0]]+incoming[item[0][1]],
+        str(item[0])))
+    edges=[(a,b,rel) for (a,b),rel in ranked[:70]]
+    labelled={target}|{n for n in nodes if incoming[n]==1 and n!=target}
+    if len(labelled)>13: labelled={target}|set(sorted(labelled-{target},key=lambda n:objs[n]['name'])[:12])
+    elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled)
     # Place the chosen target at the center, with the upstream objects in hop rings.
     rings=defaultdict(list)
     for ident in nodes:rings[incoming[ident]].append(ident)
@@ -83,10 +91,10 @@ def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=135):
     for element in elements:
         ident=element['data'].get('id')
         if 'source' not in element['data'] and ident in coords:element['position']=coords[ident]
-    return elements,f'Target-centered graph · {len(nodes)} objects · {len(edges)} directed connections · up to {max_hops} hops (simplified reachability)'
+    return elements,f'Target-centered graph · {len(nodes)} sampled objects · {len(edges)} displayed directed links · up to {max_hops} hops · hover for full identities'
 
 
-def explore(data,focus,domain='ALL',max_hops=2,max_nodes=145):
+def explore(data,focus,domain='ALL',max_hops=2,max_nodes=48):
     graph=data['graph'];objs=data['objects']
     if not focus or focus not in graph:return [],'Choose a valid account'
     undirected=graph.to_undirected(as_view=True)
@@ -98,5 +106,11 @@ def explore(data,focus,domain='ALL',max_hops=2,max_nodes=145):
     for e in data['edges']:
         a,b=e['source'],e['target']
         if a in selected and b in selected and graph.has_edge(a,b):edge_lookup.setdefault((a,b),e['relation'])
-    edges=[(a,b,r) for (a,b),r in edge_lookup.items()]
-    return make_elements(nodes,edges,objs,sources=[focus]),f'Exploration · {len(nodes)} objects · {len(edges)} links · neighborhood up to {max_hops} undirected steps (arrow direction retained)'
+    # Prefer edges between adjacent BFS layers, then a bounded set of cross-links.
+    ranked=sorted(edge_lookup.items(),key=lambda item:(
+        0 if abs(distances[item[0][0]]-distances[item[0][1]])==1 else 1,
+        min(distances[item[0][0]],distances[item[0][1]]),str(item[0])))
+    edges=[(a,b,r) for (a,b),r in ranked[:70]]
+    labelled={focus}|{n for n in nodes if distances[n]==1}
+    if len(labelled)>13:labelled={focus}|set(sorted(labelled-{focus},key=lambda n:objs[n]['name'])[:12])
+    return make_elements(nodes,edges,objs,sources=[focus],labelled_nodes=labelled),f'Exploration · {len(nodes)} sampled objects · {len(edges)} displayed links · up to {max_hops} undirected steps (arrows show original direction) · hover for full identities'
