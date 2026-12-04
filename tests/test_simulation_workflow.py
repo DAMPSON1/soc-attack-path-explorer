@@ -1,0 +1,107 @@
+"""End-to-end callback-level simulation regression checks using the sample dataset."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+import networkx as nx
+
+import app as dashboard
+from data_engine import TRAVERSABLE, graph_after_removal, analyze
+from simulation_views import comparison_figure, path_delta
+
+
+class SimulationWorkflowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data=dashboard.active_data()
+        users,targets=dashboard.candidates(cls.data)
+        cls.target=targets[0][0]
+        cls.sources=[uid for uid,_ in users if nx.has_path(cls.data['graph'],uid,cls.target)][:3]
+        assert cls.sources, "Sample dataset must contain a reachable user"
+
+    def test_choose_record_simulate_and_restore(self):
+        choices=dashboard.record_choices('paths','',self.sources,self.target,'ALL',None)
+        self.assertTrue(choices, "Expected at least one actual record on the selected routes")
+        rec_id=choices[0]['value']
+        self.assertTrue(dashboard.simulation_button_disabled(None))
+        self.assertFalse(dashboard.simulation_button_disabled(rec_id))
+        with patch.object(dashboard,'ctx',SimpleNamespace(triggered_id='remove')):
+            selected=dashboard.change_removed(1,0,self.sources,self.target,rec_id)
+        self.assertEqual(selected,rec_id)
+        modified=graph_after_removal(self.data,selected)
+        self.assertTrue(isinstance(modified,nx.DiGraph))
+        fig,details,impact,delta,route_style,key_style,delta_style=dashboard.update_simulation_comparison(
+            self.sources,self.target,selected,None)
+        self.assertGreater(len(fig.data),0)
+        self.assertEqual(len(impact),1)
+        self.assertEqual(route_style['display'],'block' if any(x['after'] for x in path_delta(
+            self.data,self.sources,self.target,selected)) else 'none')
+        self.assertEqual(key_style['display'],'flex')
+        self.assertIsNotNone(details)
+        with patch.object(dashboard,'ctx',SimpleNamespace(triggered_id='reset')):
+            restored=dashboard.change_removed(1,1,self.sources,self.target,rec_id)
+        self.assertIsNone(restored)
+        baseline=graph_after_removal(self.data,restored)
+        self.assertEqual(set(baseline.edges()),set(self.data['graph'].edges()))
+        fig,details,impact,delta,route_style,key_style,delta_style=dashboard.update_simulation_comparison(
+            self.sources,self.target,restored,None)
+        self.assertEqual(impact,[])
+        self.assertEqual(key_style['display'],'none')
+        self.assertEqual(route_style['display'],'none')
+
+    def test_direct_record_search_and_parallel_record_removal(self):
+        rec=next(e for e in self.data['edges'] if e['relation'] in TRAVERSABLE)
+        matches=dashboard.record_choices('all',str(rec['record_id']),self.sources,self.target,'ALL',None)
+        self.assertTrue(any(x['value']==rec['record_id'] for x in matches))
+        by_pair={}
+        for r in self.data['edges']:
+            if r['relation'] in TRAVERSABLE:
+                by_pair.setdefault((r['source'],r['target']),[]).append(r)
+        duplicates=next(v for v in by_pair.values() if len(v)>1)
+        rec_id=duplicates[0]['record_id']
+        after=graph_after_removal(self.data,rec_id)
+        self.assertTrue(after.has_edge(duplicates[0]['source'],duplicates[0]['target']))
+        result=dashboard.update_simulation_comparison(self.sources,self.target,rec_id,None)
+        self.assertEqual(len(result),7)
+        self.assertTrue(result[2])
+
+    def test_five_account_selection_is_not_truncated(self):
+        users,_=dashboard.candidates(self.data)
+        selected=[uid for uid,_ in users if nx.has_path(self.data['graph'],uid,self.target)][:5]
+        if len(selected)<5:
+            self.skipTest('Sample dataset does not have five reachable accounts')
+        records=dashboard.record_choices('paths','',selected,self.target,'ALL',None)
+        self.assertTrue(records)
+        rec_id=records[0]['value']
+        result=dashboard.update_simulation_comparison(selected,self.target,rec_id,None)
+        self.assertEqual(len(result),7)
+        self.assertEqual(len(result[3]),5)
+        self.assertEqual(len(path_delta(self.data,selected,self.target,rec_id)),5)
+        choices,_=dashboard.select_simulation_route(selected,self.target,rec_id)
+        self.assertTrue(choices)
+        self.assertGreater(len(comparison_figure(self.data,selected,self.target,rec_id).data),0)
+
+    def test_interrupted_route_when_unique_connection_removed(self):
+        data={'objects':{'u':{'name':'BM'},'g':{'name':'Group'},'t':{'name':'Domain Admins'}},
+              'edges':[{'source':'u','target':'g','relation':'MemberOf','record_id':0},
+                       {'source':'g','target':'t','relation':'GenericAll','record_id':1}],
+              'graph':nx.DiGraph([('u','g'),('g','t')])}
+        before=analyze(data,['u'],'t')
+        after=analyze(data,['u'],'t',1)
+        self.assertTrue(before['u'])
+        self.assertFalse(after['u'])
+        delta=path_delta(data,['u'],'t',1)
+        self.assertTrue(delta[0]['interrupted'])
+        self.assertGreater(len(comparison_figure(data,['u'],'t',1).data),0)
+
+    def test_no_change_when_non_path_record_removed(self):
+        data={'objects':{'u':{'name':'BM'},'g':{'name':'Group'},'t':{'name':'Domain Admins'},
+                         'x':{'name':'Other'},'y':{'name':'Other2'}},
+              'edges':[{'source':'u','target':'g','relation':'MemberOf','record_id':0},
+                       {'source':'g','target':'t','relation':'GenericAll','record_id':1},
+                       {'source':'x','target':'y','relation':'GenericAll','record_id':2}],
+              'graph':nx.DiGraph([('u','g'),('g','t'),('x','y')])}
+        self.assertEqual(analyze(data,['u'],'t',None),analyze(data,['u'],'t',2))
+
+
+if __name__=='__main__':
+    unittest.main()

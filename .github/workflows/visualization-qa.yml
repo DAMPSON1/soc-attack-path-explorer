@@ -1,6 +1,8 @@
 name: Visualization QA
 on:
   pull_request:
+  push:
+    branches: [fix/simulation-regression-qa]
   workflow_dispatch:
 jobs:
   checks:

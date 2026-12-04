@@ -42,7 +42,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     Both halves share an identical node placement so changes are visible without
     being confounded by a new graph layout. Shows up to three routes per source.
     """
-    sources=list(dict.fromkeys(sources or []))[:3]
+    sources=list(dict.fromkeys(sources or []))[:5]
     baseline=_paths(data,sources,target,None)
     changed=_paths(data,sources,target,removed)
     paths0=[p for group in baseline.values() for p in group]

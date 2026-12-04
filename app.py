@@ -455,7 +455,7 @@ def serve_layout():
          dcc.Dropdown(id='remove-edge',placeholder='Choose an individual permission record',clearable=True),
          html.Small('Investigator-selected · not risk-ranked',className='record-choice-note')],
            style={'flex':'1','minWidth':'260px'}),
-          html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
+          html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn',disabled=True),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
        html.Div([
          html.Span([html.Span(className='legend-line remaining'),' Selected surviving route']),
          html.Span([html.Span(className='legend-line context-line'),' Other displayed connections']),
@@ -596,7 +596,7 @@ def describe_selection(sources,target,removed):
 def select_simulation_route(sources,target,removed):
     if not target or not sources:
         return [],None
-    paths=analyze(active_data(),(sources or [])[:3],target,removed)
+    paths=analyze(active_data(),(sources or [])[:5],target,removed)
     options=[]
     for src, routes in paths.items():
         for index,path in enumerate(routes):
@@ -616,7 +616,7 @@ def select_simulation_route(sources,target,removed):
               Input('removed-store','data'),Input('sim-route','value'))
 def update_simulation_comparison(sources,target,removed,focus):
     data=active_data()
-    sources=(sources or [])[:3]
+    sources=list(dict.fromkeys(sources or []))[:5]
     fig=comparison_figure(data,sources,target,removed,focus) if removed is not None else go.Figure()
     if removed is None:
         fig.add_annotation(text='Choose a relationship above and select Simulate removal',
@@ -647,10 +647,21 @@ def update_simulation_comparison(sources,target,removed,focus):
                    and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
         before_count=sum(x['before'] for x in results)
         after_count=sum(x['after'] for x in results)
-        outcome=('All selected paths interrupted' if before_count>0 and after_count==0 else
-                 'Connection remains' if remaining else
-                 'Alternative route remains' if after_count>0 else
-                 'No selected route before removal')
+        before_routes=analyze(data,sources,target,None,max_paths=3) if target else {}
+        after_routes=analyze(data,sources,target,removed,max_paths=3) if target else {}
+        changed_routes=before_routes!=after_routes
+        if before_count>0 and after_count==0:
+            outcome='Access interrupted'
+        elif after_count<before_count:
+            outcome='Some access interrupted'
+        elif remaining:
+            outcome='Connection still supported'
+        elif changed_routes:
+            outcome='Alternative route remains'
+        elif before_count>0:
+            outcome='Selected paths unchanged'
+        else:
+            outcome='No selected route to target'
         tone='good' if before_count>after_count else 'warning'
         cards=[html.Div([
             html.Span(outcome,className='simulation-verdict-title'),
@@ -722,6 +733,11 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed)
                 return dash.no_update,dash.no_update,dash.no_update
             return [uid],tid,'network-view'
     return dash.no_update,dash.no_update,dash.no_update
+
+@app.callback(Output('remove','disabled'),Input('remove-edge','value'))
+def simulation_button_disabled(record_id):
+    return record_id is None
+
 
 @app.callback(Output('removed-store','data'),Input('remove','n_clicks'),Input('reset','n_clicks'),
  Input('accounts','value'),Input('target','value'),State('remove-edge','value'),prevent_initial_call=True)
@@ -894,6 +910,24 @@ def details(node,edge,tap,tap_edge):
           html.Div(items,className='relationship-records'),
           html.P('Amber indicates a permission to review, not a validated risk score.',className='hint')]
  return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
+
+def _check_simulation_at_startup():
+    from simulation_qa import verify_simulation
+    sources,target,record_id=verify_simulation(BASE_DATA)
+    if simulation_button_disabled(record_id):
+        raise RuntimeError('Simulation QA: valid record incorrectly disables simulation')
+    output=update_simulation_comparison(sources,target,record_id,None)
+    if len(output)!=7 or not output[2] or output[5].get('display')!='flex':
+        raise RuntimeError('Simulation QA: simulated comparison did not render its outcome')
+    baseline=update_simulation_comparison(sources,target,None,None)
+    if baseline[2] or baseline[5].get('display')!='none':
+        raise RuntimeError('Simulation QA: restore did not clear the simulated outcome')
+    print('Simulation startup QA passed',flush=True)
+
+
+if os.environ.get('SOC_SKIP_STARTUP_QA')!='1':
+    _check_simulation_at_startup()
+
 
 if __name__ == '__main__':
     app.run(
