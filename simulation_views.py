@@ -163,7 +163,11 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
                         line=dict(color='#c6574f',width=4,dash='dash'),
-                        hovertemplate='Removed connection<extra></extra>',
+                        hovertemplate=(
+                            f"<b>Connection removed</b><br>{record['relation']} "
+                            f"· record #{record['record_id']} excluded<br>"
+                            f"<b>Exposure:</b> {permission_impact_summary(record,[])}"
+                            "<extra></extra>"),
                         showlegend=False),row=1,col=2)
                 else:
                     remaining_records=[
