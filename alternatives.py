@@ -26,10 +26,10 @@ def parallel_coordinates(data):
     dims=[dict(label='Reachable high-value targets',values=[r['targets'] for r in chosen]),
           dict(label='Shortest hops (0 = none)',values=[r['shortest'] or 0 for r in chosen]),
           dict(label='Log1p outgoing pairs',values=[math.log1p(r['direct_out']) for r in chosen])]
-    fig=go.Figure(go.Parcoords(dimensions=dims,line=dict(color=[r['targets'] for r in chosen],colorscale='Teal',showscale=True,colorbar=dict(title='Targets'))))
+    fig=go.Figure(go.Parcoords(dimensions=dims,line=dict(color=[r['targets'] for r in chosen],colorscale=[[0,'#e9dfce'],[.5,'#89a993'],[1,'#426e5e']],showscale=True,colorbar=dict(title='Targets'))))
     fig.update_layout(title='Alternative A · Parallel coordinates — synthetic identity graph',
                       annotations=[dict(text='Each line represents an account; selected sample contains high, partial and zero-reachability cases.',xref='paper',yref='paper',x=0,y=-.12,showarrow=False,font=dict(size=12))],
-                      margin=dict(l=85,r=100,t=95,b=100),paper_bgcolor='white',font=dict(family='Arial'))
+                      margin=dict(l=85,r=100,t=95,b=100),paper_bgcolor='#fffdfa',font=dict(family='Arial',color='#293b33'))
     return fig
 
 def sunburst(data, zip_path, max_children_per_parent=18, max_depth=4):
@@ -48,7 +48,7 @@ def sunburst(data, zip_path, max_children_per_parent=18, max_depth=4):
         for child in children[:max_children_per_parent]:q.append((child,oid,depth+1))
     # branchvalues total: counts each displayed node as 1, including parents.
     fig=go.Figure(go.Sunburst(ids=ids,labels=labels,parents=parents,values=values,branchvalues='remainder',
-                              marker=dict(colors=[{'Domain':'#3d85b3','Ou':'#52a08c','Container':'#a5c5d6','User':'#d49b59','Group':'#8b79ad','Computer':'#4e9cb1'}.get(k,'#b4c1c9') for k in colors]),
+                              marker=dict(colors=[{'Domain':'#aa7045','Ou':'#68957c','Container':'#a7b7a5','User':'#537d93','Group':'#81657d','Computer':'#4b8370'}.get(k,'#d2d7cd') for k in colors]),
                               hovertemplate='%{label}<br>Count contribution: %{value}<extra></extra>',maxdepth=4))
     fig.update_layout(title='Alternative B · Sunburst — actual directory containment',
                       annotations=[dict(text='Hierarchy from ContainedBy (not attack-path permissions). Top 18 children/parent, up to four levels.',
