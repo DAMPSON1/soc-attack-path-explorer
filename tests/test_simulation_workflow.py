@@ -80,7 +80,7 @@ class SimulationWorkflowTests(unittest.TestCase):
         self.assertTrue(choices)
         self.assertGreater(len(comparison_figure(self.data,selected,self.target,rec_id).data),0)
 
-    def test_simulation_distinguishes_record_reduction_from_reachability(self):
+    def test_simulation_has_compact_visual_result(self):
         by_pair={}
         for record in self.data['edges']:
             if record['relation'] in TRAVERSABLE:
@@ -89,14 +89,19 @@ class SimulationWorkflowTests(unittest.TestCase):
         selected=multiple[0]['record_id']
         result=dashboard.update_simulation_comparison(self.sources,self.target,selected,None)
         verdict=result[2][0]
-        comparison=next(child for child in verdict.children
-                        if getattr(child,'className','')=='exposure-comparison')
-        labels=[str(item.children[0].children) for item in comparison.children]
-        values=[str(item.children[1].children) for item in comparison.children]
-        self.assertEqual(labels,['RELATIONSHIP RECORDS',
-                                 'SELECTED ACCOUNTS REACHING TARGET'])
-        self.assertEqual(values[0],f'{len(multiple)} → {len(multiple)-1}')
-        self.assertIn('→',values[1])
+        self.assertIn('visual-verdict',verdict.className)
+        classes=[getattr(child,'className','') for child in verdict.children]
+        self.assertIn('verdict-capability',classes)
+        self.assertIn('verdict-reachability',classes)
+        self.assertNotIn('exposure-comparison',classes)
+
+    def test_simulation_labels_only_key_nodes(self):
+        figure=comparison_figure(self.data,self.sources,self.target,None)
+        label_traces=[t for t in figure.data if t.mode=='markers+text' and t.text is not None
+                      and len(t.text)>1]
+        self.assertGreaterEqual(len(label_traces),2)
+        for trace in label_traces:
+            self.assertLessEqual(sum(bool(t) for t in trace.text),len(self.sources)+1)
 
     def test_duplicate_names_get_domain_subtitles(self):
         # The live dataset includes short names that occur in multiple domains.
