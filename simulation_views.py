@@ -27,6 +27,25 @@ PERMISSION_CAPABILITIES = {
     'AddKeyCredentialLink':'modify key credentials',
 }
 
+# Indicators describe surviving modeled capabilities, not a numeric risk level.
+SENSITIVE_RIGHTS = {
+    'GenericAll','WriteDacl','WriteOwner','Owns','AddMember',
+    'ForceChangePassword','AllExtendedRights','DCSync','GetChangesAll',
+    'AllowedToAct','AddKeyCredentialLink','AdminTo'
+}
+
+def residual_indicator(excluded, remaining):
+    kinds={r['relation'] for r in remaining}
+    if not remaining:
+        return 'Connection removed'
+    if 'GenericAll' in kinds:
+        return 'Broad control remains'
+    if excluded['relation'] in kinds:
+        return 'Same permission remains'
+    if kinds & SENSITIVE_RIGHTS:
+        return 'Powerful rights remain'
+    return 'Other access remains'
+
 def permission_impact_summary(excluded, remaining):
     """Brief factual capability assessment; not a security-risk score."""
     kind=excluded.get('relation','Unknown')
@@ -141,12 +160,12 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
         visible={n for p in paths for n in p}
         for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
             x,y=pos[n];ob=data['objects'].get(n,{})
-            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:17]);hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
+            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:15] if n in sources or n==target else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
             colors.append('#d0803d' if n==target else '#438bb4' if n in sources else '#4b998b' if n in visible else '#cdd6dc')
         fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
                                  marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
                                  hovertext=hover,hovertemplate='%{hovertext}<extra></extra>',
-                                 textfont=dict(size=12,color='#182d40'),showlegend=False),row=1,col=panel)
+                                 textfont=dict(size=11,color='#182d40'),showlegend=False),row=1,col=panel)
     # Mark the selected relationship record even when an alternative path keeps
     # reachability unchanged. A record removal is not always a graph-edge deletion.
     if removed is not None:
@@ -162,7 +181,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 midx=(xa+xb)/2;midy=(ya+yb)/2
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
-                        line=dict(color='#c6574f',width=4,dash='dash'),
+                        line=dict(color='#cb5353',width=4,dash='dash'),
                         hovertemplate=(
                             f"<b>Connection removed</b><br>{record['relation']} "
                             f"· record #{record['record_id']} excluded<br>"
@@ -190,20 +209,28 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         + (f"<br>+{len(record_lines)-12} more records" if len(record_lines)>12 else '')
                         + '<br><b>Exposure:</b> ' + permission_impact_summary(record,remaining_records)
                     )
+                    powerful=bool({r['relation'] for r in remaining_records} & SENSITIVE_RIGHTS)
+                    cue_color='#c17a2f' if powerful else '#b49358'
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
-                        line=dict(color='#d39c32',width=4,dash='dot'),
+                        line=dict(color=cue_color,width=5 if powerful else 3,dash='dot'),
                         hovertemplate=hover_detail+'<extra></extra>',
                         showlegend=False),row=1,col=2)
                     # Plotly's line hover has a narrow hit area. Add an explicit
                     # hover hotspot at the middle of the dotted connection.
                     fig.add_trace(go.Scatter(x=[midx],y=[midy],
-                        mode='markers',marker=dict(size=23,color='#d39c32',opacity=.04),
+                        mode='markers+text',text=['◆' if powerful else '•'],
+                        textposition='top center',
+                        textfont=dict(size=15 if powerful else 13,color=cue_color),
+                        marker=dict(size=24,color=cue_color,opacity=.04),
                         hovertemplate=hover_detail+'<extra></extra>',
                         showlegend=False),row=1,col=2)
-                fig.add_annotation(x=midx,y=midy,ax=17,ay=-23,
-                    xref='x2',yref='y2',showarrow=True,arrowhead=0,
-                    text=('Record removed · hover amber dot for remaining records' if still_present else 'Connection removed'),
-                    font=dict(size=11,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
+                # Lines and a small change marker carry the result; evidence lives on hover.
+                if not still_present:
+                    fig.add_trace(go.Scatter(x=[midx],y=[midy],mode='markers',
+                        marker=dict(size=13,color='#cb5353',symbol='x'),
+                        hovertemplate=(f"<b>Connection removed</b><br>{record['relation']} "
+                                       f"#{record['record_id']} excluded<extra></extra>"),
+                        showlegend=False),row=1,col=2)
             else:
                 fig.add_annotation(x=.74,y=1.12,xref='paper',yref='paper',
                    showarrow=False,text='Selected record excluded; not on displayed sample paths',
