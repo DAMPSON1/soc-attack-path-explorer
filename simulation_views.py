@@ -139,13 +139,6 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     for level,members in groups.items():
         for row,node in enumerate(sorted(members,key=lambda x:data['objects'].get(x,{}).get('name',x))):
             pos[node]=(level/cols,1-(row+1)/(len(members)+1))
-    changed_nodes=set()
-    if removed is not None:
-        try:
-            changed_record=data['edges'][int(removed)]
-            changed_nodes={changed_record['source'],changed_record['target']}
-        except (ValueError,TypeError,IndexError,KeyError):
-            pass
     fig=make_subplots(rows=1,cols=2,subplot_titles=('BEFORE · original graph','AFTER · simulated graph' if removed is not None else 'AFTER · no change selected'),horizontal_spacing=.11)
     for panel,edges,paths in [(1,edges0,paths0),(2,edges1,paths1)]:
         for a,b in sorted(edges):
@@ -171,9 +164,8 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
         visible={n for p in paths for n in p}
         for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
             x,y=pos[n];ob=data['objects'].get(n,{})
-            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:22]
-                            if n in sources or n==target or (panel==2 and n in changed_nodes)
-                            else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
+            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:20]
+                            if n in sources or n==target else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
             colors.append('#b85d48' if n==target else '#537b91' if n in sources else '#739a84' if n in visible else '#d3d9d3')
         fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
                                  marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
@@ -240,18 +232,6 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         customdata=['changed'],
                         hovertemplate=hover_detail+'<extra></extra>',
                         showlegend=False),row=1,col=2)
-                # Point directly at the modified connection, without a full explanation panel.
-                fig.add_annotation(
-                    x=midx,y=midy,xref='x2',yref='y2',
-                    text=('<b>Hover / click: remaining rights</b>' if still_present
-                          else '<b>Hover / click: removed permission</b>'),
-                    showarrow=True,arrowhead=0,arrowwidth=1.5,
-                    arrowcolor='#af7531' if still_present else '#b85743',
-                    ax=-66,ay=-42,
-                    bgcolor='#fff9ed' if still_present else '#fff2ef',
-                    bordercolor='#ce9a43' if still_present else '#b85743',
-                    borderwidth=1,borderpad=5,
-                    font=dict(size=11,color='#49352a'))
                 # Lines and a small change marker carry the result; evidence lives on hover.
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[midx],y=[midy],mode='markers',
@@ -267,6 +247,6 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     fig.update_xaxes(visible=False,range=[-.065,1.065],fixedrange=True)
     fig.update_yaxes(visible=False,range=[-.10,1.10],fixedrange=True)
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-                      margin=dict(l=14,r=14,t=55,b=18),height=500,font=dict(family='Arial',color='#273a36',size=12),
+                      margin=dict(l=14,r=14,t=50,b=10),height=425,font=dict(family='Arial',color='#273a36',size=12),
                       hovermode='closest',dragmode=False)
     return fig
