@@ -98,7 +98,9 @@ class FinalPresentationChecks(unittest.TestCase):
         css=(ROOT/'assets/zz_account_polish.css').read_text(encoding='utf8')
         self.assertIn('ⓘ  Hover or click a connection',source)
         self.assertIn('ⓘ  Hover over the amber dotted line',source)
-        self.assertIn('graphite, cool porcelain, deep evergreen',css)
+        self.assertIn('background:#edf4fc',css)
+        self.assertIn('#397dcc',(ROOT/'app.py').read_text(encoding='utf8'))
+        self.assertIn('#2b70b5',(ROOT/'simulation_views.py').read_text(encoding='utf8'))
         self.assertIn('.simulation-hover-hint',css)
         self.assertIn('.simulation-click-evidence',css)
 
