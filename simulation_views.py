@@ -5,7 +5,7 @@ import collections
 import networkx as nx
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from data_engine import analyze, graph_after_removal
+from data_engine import analyze, graph_after_removal, TRAVERSABLE
 
 
 def path_delta(data, sources, target, removed=None):
@@ -130,13 +130,38 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         hovertemplate='Removed connection<extra></extra>',
                         showlegend=False),row=1,col=2)
                 else:
+                    remaining_records=[
+                        e for e in data['edges']
+                        if e['source']==a and e['target']==b
+                        and e['record_id']!=record['record_id']
+                        and e['relation'] in TRAVERSABLE
+                    ]
+                    record_lines=[
+                        f"{e['relation']} · record #{e['record_id']}"
+                        for e in remaining_records
+                    ]
+                    hover_detail=(
+                        '<b>Connection remains</b><br>'
+                        +f"{data['objects'].get(a,{}).get('name',a)} → "
+                        +f"{data['objects'].get(b,{}).get('name',b)}<br>"
+                        +f"Excluded: {record['relation']} · record #{record['record_id']}<br>"
+                        +'<b>Still supporting this connection:</b><br>'
+                        +('<br>'.join(record_lines[:12]) if record_lines else 'Other records')
+                        + (f"<br>+{len(record_lines)-12} more records" if len(record_lines)>12 else '')
+                    )
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
-                        line=dict(color='#d39c32',width=3,dash='dot'),
-                        hovertemplate='Another record still supports this connection<extra></extra>',
+                        line=dict(color='#d39c32',width=4,dash='dot'),
+                        hovertemplate=hover_detail+'<extra></extra>',
+                        showlegend=False),row=1,col=2)
+                    # Plotly's line hover has a narrow hit area. Add an explicit
+                    # hover hotspot at the middle of the dotted connection.
+                    fig.add_trace(go.Scatter(x=[midx],y=[midy],
+                        mode='markers',marker=dict(size=23,color='#d39c32',opacity=.04),
+                        hovertemplate=hover_detail+'<extra></extra>',
                         showlegend=False),row=1,col=2)
                 fig.add_annotation(x=midx,y=midy,ax=17,ay=-23,
                     xref='x2',yref='y2',showarrow=True,arrowhead=0,
-                    text=('Record removed · connection still supported' if still_present else 'Connection removed'),
+                    text=('Record removed · hover amber dot for remaining records' if still_present else 'Connection removed'),
                     font=dict(size=11,color='#a64037'),bgcolor='#fff4f1',bordercolor='#edc2bb')
             else:
                 fig.add_annotation(x=.74,y=1.12,xref='paper',yref='paper',

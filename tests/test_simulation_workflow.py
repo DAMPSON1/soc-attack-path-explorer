@@ -80,6 +80,27 @@ class SimulationWorkflowTests(unittest.TestCase):
         self.assertTrue(choices)
         self.assertGreater(len(comparison_figure(self.data,selected,self.target,rec_id).data),0)
 
+    def test_dotted_connection_reports_exact_surviving_record(self):
+        data={
+            'objects':{'u':{'name':'BM'},'g':{'name':'Administrators'},
+                       't':{'name':'Domain Admins'}},
+            'edges':[
+                {'source':'u','target':'g','relation':'MemberOf','record_id':0},
+                {'source':'g','target':'t','relation':'WriteDacl','record_id':1},
+                {'source':'g','target':'t','relation':'GenericAll','record_id':2}
+            ],
+            'graph':nx.DiGraph([('u','g'),('g','t')])
+        }
+        figure=comparison_figure(data,['u'],'t',1)
+        tooltips=[str(getattr(trace,'hovertemplate','')) for trace in figure.data]
+        matching=[message for message in tooltips
+                  if 'Still supporting this connection' in message]
+        self.assertTrue(matching, 'Dotted connection needs an accessible hover hotspot')
+        self.assertIn('GenericAll · record #2',matching[-1])
+        self.assertIn('Excluded: WriteDacl · record #1',matching[-1])
+        self.assertFalse(any('WriteDacl · record #1' in message.split(
+            'Still supporting this connection:')[-1] for message in matching))
+
     def test_interrupted_route_when_unique_connection_removed(self):
         data={'objects':{'u':{'name':'BM'},'g':{'name':'Group'},'t':{'name':'Domain Admins'}},
               'edges':[{'source':'u','target':'g','relation':'MemberOf','record_id':0},

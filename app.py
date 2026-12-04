@@ -663,10 +663,16 @@ def update_simulation_comparison(sources,target,removed,focus):
         else:
             outcome='No selected route to target'
         tone='good' if before_count>after_count else 'warning'
+        remaining_summary=', '.join(
+            f"{e['relation']} #{e['record_id']}" for e in remaining[:4])
+        if len(remaining)>4:
+            remaining_summary+=f" · +{len(remaining)-4} more"
         cards=[html.Div([
             html.Span(outcome,className='simulation-verdict-title'),
-            html.Span(f"{record['relation']} · #{record['record_id']} · Reachable accounts {before_count} → {after_count}",
-                      className='simulation-verdict-detail')
+            html.Span(f"{record['relation']} · #{record['record_id']} removed · Reachable accounts {before_count} → {after_count}",
+                      className='simulation-verdict-detail'),
+            html.Span('Still supporting the connection: '+remaining_summary,
+                      className='simulation-verdict-remaining') if remaining else None
           ],className='simulation-verdict impact-'+tone)]
     changes=[]
     for item in (results if removed is not None and len(results)>1 else []):
