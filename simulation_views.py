@@ -5,7 +5,7 @@ import collections
 import networkx as nx
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from data_engine import analyze, graph_after_removal
+from data_engine import analyze, graph_after_removal, TRAVERSABLE
 
 
 def path_delta(data, sources, target, removed=None):
@@ -134,14 +134,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         e for e in data['edges']
                         if e['source']==a and e['target']==b
                         and e['record_id']!=record['record_id']
-                        and graph_after_removal(data,removed).has_edge(a,b)
-                        and e['relation'] in {'MemberOf','GenericAll','GenericWrite','WriteDacl',
-                                              'WriteOwner','AddMember','AdminTo','ForceChangePassword',
-                                              'GetChanges','GetChangesAll','Owns','AllExtendedRights',
-                                              'AddSelf','WriteSPN','AddKeyCredentialLink',
-                                              'AllowedToAct','AllowedToDelegate','ReadLAPSPassword',
-                                              'ReadGMSAPassword','HasSession','CanRDP','ExecuteDCOM',
-                                              'CanPSRemote','SQLAdmin','DCSync'}
+                        and e['relation'] in TRAVERSABLE
                     ]
                     record_lines=[
                         f"{e['relation']} · record #{e['record_id']}"
