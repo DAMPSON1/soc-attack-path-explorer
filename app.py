@@ -596,7 +596,7 @@ def describe_selection(sources,target,removed):
 def select_simulation_route(sources,target,removed):
     if not target or not sources:
         return [],None
-    paths=analyze(active_data(),(sources or [])[:3],target,removed)
+    paths=analyze(active_data(),(sources or [])[:5],target,removed)
     options=[]
     for src, routes in paths.items():
         for index,path in enumerate(routes):
@@ -616,7 +616,7 @@ def select_simulation_route(sources,target,removed):
               Input('removed-store','data'),Input('sim-route','value'))
 def update_simulation_comparison(sources,target,removed,focus):
     data=active_data()
-    sources=(sources or [])[:3]
+    sources=list(dict.fromkeys(sources or []))[:5]
     fig=comparison_figure(data,sources,target,removed,focus) if removed is not None else go.Figure()
     if removed is None:
         fig.add_annotation(text='Choose a relationship above and select Simulate removal',
