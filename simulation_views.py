@@ -120,6 +120,10 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 focused_edges=set(zip(selected_path,selected_path[1:]))
         except (ValueError,TypeError):
             focused_edges=set()
+    # Default to a single clear surviving route; a chosen route takes precedence.
+    if not focused_edges and paths1:
+        primary=min(paths1,key=len)
+        focused_edges=set(zip(primary,primary[1:]))
     edges0={(a,b) for p in paths0 for a,b in zip(p,p[1:]) if a in union and b in union}
     edges1={(a,b) for p in paths1 for a,b in zip(p,p[1:]) if a in union and b in union}
     depth={}
@@ -141,8 +145,8 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
             x0,y0=pos[a];x1,y1=pos[b]
             emphasized=(panel==2 and (a,b) in focused_edges)
             muted=(panel==2 and bool(focused_edges) and not emphasized)
-            color='#2b70b5' if emphasized else '#b6c4d1' if muted else '#4d9c92'
-            width=5.5 if emphasized else 2.0 if muted else 3.0
+            color='#2b70b5' if emphasized else '#d3dce5' if muted else '#85a8a2'
+            width=4.8 if emphasized else 1.5 if muted else 2.6
             records=[r for r in data['edges']
                      if r['source']==a and r['target']==b
                      and (panel==1 or r['record_id']!=removed)]
