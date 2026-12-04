@@ -80,6 +80,43 @@ class SimulationWorkflowTests(unittest.TestCase):
         self.assertTrue(choices)
         self.assertGreater(len(comparison_figure(self.data,selected,self.target,rec_id).data),0)
 
+    def test_simulation_distinguishes_record_reduction_from_reachability(self):
+        by_pair={}
+        for record in self.data['edges']:
+            if record['relation'] in TRAVERSABLE:
+                by_pair.setdefault((record['source'],record['target']),[]).append(record)
+        multiple=next(records for records in by_pair.values() if len(records)>1)
+        selected=multiple[0]['record_id']
+        result=dashboard.update_simulation_comparison(self.sources,self.target,selected,None)
+        verdict=result[2][0]
+        comparison=next(child for child in verdict.children
+                        if getattr(child,'className','')=='exposure-comparison')
+        labels=[str(item.children[0].children) for item in comparison.children]
+        values=[str(item.children[1].children) for item in comparison.children]
+        self.assertEqual(labels,['RELATIONSHIP RECORDS',
+                                 'SELECTED ACCOUNTS REACHING TARGET'])
+        self.assertEqual(values[0],f'{len(multiple)} → {len(multiple)-1}')
+        self.assertIn('→',values[1])
+
+    def test_duplicate_names_get_domain_subtitles(self):
+        # The live dataset includes short names that occur in multiple domains.
+        rows=dashboard.scoped_accounts('ALL')
+        duplicates={}
+        for row in rows:
+            label=dashboard.name(row['id']).split('@')[0].upper()
+            duplicates.setdefault(label,[]).append(row)
+        collision=next((members for members in duplicates.values()
+                        if len(members)>1),None)
+        if collision is None:
+            self.skipTest('No cross-domain duplicate names in sample dataset')
+        term=dashboard.name(collision[0]['id']).split('@')[0]
+        chips=dashboard.account_button_view('ALL',[],term)
+        self.assertGreaterEqual(len(chips),2)
+        subtitles=[chip.children[0].children[1].children[1]
+                   for chip in chips
+                   if chip.children[0].children[1].children[1] is not None]
+        self.assertGreaterEqual(len(subtitles),2)
+
     def test_dotted_connection_reports_exact_surviving_record(self):
         data={
             'objects':{'u':{'name':'BM'},'g':{'name':'Administrators'},
