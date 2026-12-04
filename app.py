@@ -184,6 +184,7 @@ def layout_elements(paths, sources, target, mode, removed=None):
   needs_review=any(r in attention for r in relations)
   elems.append({'data':{'id':'edge-'+str(len(elems)),'source':a,'target':b,
     'relation':relations[0], 'relations':relations, 'record_ids':[e['record_id'] for e in records],
+    'record_details':[{'relation':e['relation'],'record_id':e['record_id']} for e in records],
     'record_count':len(records),'label':label,'evidence':records[0]['evidence'],
     'review':needs_review},
     'classes':'link'+(' review-link' if needs_review else '')})
@@ -417,7 +418,10 @@ def serve_layout():
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
       cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
-      html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
+      html.Div(className='graph-footer',children=[
+        html.Span(id='graph-caption'),
+        html.Span(' +N = additional permission types · hover a line for records',
+                  className='graph-edge-hint')]),
       html.Details([html.Summary('Display options'),
        html.Div([
         field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
@@ -677,13 +681,17 @@ def update_simulation_comparison(sources,target,removed,focus):
             else 'Other access remains' if remaining else 'Connection removed')
         reachability_note=('Target access reduced' if after_count<before_count
                            else 'Target still reachable' if after_count else 'Target unreachable')
+        changed_count=sum(x['rerouted'] for x in results)
+        interrupted_count=sum(x['interrupted'] for x in results)
+        impact_note=(f'{interrupted_count} interrupted' if interrupted_count else
+                     f'{changed_count} rerouted' if changed_count else 'Paths unchanged')
         cards=[html.Div([
             html.Span('●',className='verdict-symbol'),
             html.Span(outcome,className='simulation-verdict-title'),
             html.Span('◆ '+capability_note if remaining else '✕ Connection removed',
                       className='verdict-capability'),
-            html.Span(f'{before_count} → {after_count} · {reachability_note}',
-                      className='verdict-reachability')
+            html.Span(f'{before_count} → {after_count} · {impact_note}',
+                      className='verdict-reachability',title=reachability_note)
           ],className='simulation-verdict visual-verdict impact-'+tone)]
 
     changes=[]
@@ -706,7 +714,9 @@ def update_simulation_comparison(sources,target,removed,focus):
              html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
     shown=removed is not None
     has_routes=any(x['after'] for x in results)
-    return fig,details,cards,changes,({'display':'block'} if shown and has_routes else {'display':'none'}),({'display':'flex'} if shown else {'display':'none'}),({'display':'grid'} if shown and len(results)>1 else {'display':'none'})
+    # The account-by-account breakdown belongs in the existing expandable details.
+    # Showing it alongside the visual repeats the same reachability result.
+    return fig,details,cards,[],({'display':'block'} if shown and has_routes else {'display':'none'}),({'display':'flex'} if shown else {'display':'none'}),{'display':'none'}
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
@@ -926,8 +936,13 @@ def details(node,edge,tap,tap_edge):
  if not d:return 'Hover over a circle or link to see what it represents.'
  if 'relation' in d:
   relations=d.get('relations') or [d['relation']]
-  items=[html.Div([html.B(r),html.Small(' · '+GUIDE.get(r,(r,'Check this permission in context.'))[1])])
-         for r in relations]
+  evidence=d.get('record_details') or [{'relation':r,'record_id':None} for r in relations]
+  items=[html.Div([
+      html.B(str(item['relation'])+(f" · #{item['record_id']}" if item.get('record_id') is not None else '')),
+      html.Small(' · '+GUIDE.get(item['relation'],(item['relation'],'Check in context.'))[1])
+    ]) for item in evidence[:14]]
+  if len(evidence)>14:
+   items.append(html.Small(f"+{len(evidence)-14} more records"))
   return [html.Div('RELATIONSHIP RECORDS',className='kicker'),
           html.H3(str(d.get('record_count',len(relations)))+' record(s)'),
           html.Div('Review powerful permission' if d.get('review') else 'Membership / relationship',

@@ -213,3 +213,7 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .visual-verdict .verdict-capability{display:inline-block;font-size:12px;font-weight:650;color:#a56f30;white-space:normal}
 .visual-verdict .verdict-reachability{font-size:12px;font-weight:650;color:#48677e;white-space:normal;margin-left:auto}
 @media(max-width:700px){.visual-verdict .verdict-reachability{margin-left:0}}
+
+/* Only one concise hint: the +N label counts other permission types. */
+.graph-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
+.graph-edge-hint{font-size:11px;color:#6f8091;font-weight:500;line-height:1.35}

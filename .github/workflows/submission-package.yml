@@ -1,0 +1,69 @@
+name: Build standalone Blackboard project package
+on:
+  pull_request:
+    paths:
+      - 'app.py'
+      - 'data_engine.py'
+      - 'simulation_views.py'
+      - 'alternatives.py'
+      - 'SUBMISSION_README.md'
+      - '.github/workflows/submission-package.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest
+      - name: Verify graph, interfaces, and simulation
+        run: |
+          python -m compileall -q app.py data_engine.py simulation_views.py data_import.py visual_modes.py alternatives.py
+          python -m pytest -q
+          python - <<'PY'
+          from data_engine import load_data
+          from pathlib import Path
+          d=load_data(Path('ad_sampledata.zip'))
+          assert len(d['objects'])>1000 and len(d['edges'])>5000
+          print('Verified bundled sample:',len(d['objects']),'objects',len(d['edges']),'raw records')
+          PY
+      - name: Generate evaluated alternative visualizations
+        run: |
+          python alternatives.py
+          test -s alternative_outputs/parallel_coordinates.html
+          test -s alternative_outputs/sunburst.html
+      - name: Assemble complete offline source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p submission/SOC_Attack_Path_Explorer
+          while IFS= read -r -d '' item; do
+            case "$item" in
+              .github/*|.gitignore|*.pyc|*.pyo|READ_FIRST_*|READ_TEST_FEEDBACK_EDITION.md|TEST_RESULTS_IMPORT_EDITION.txt|TASK_EVALUATION_TEMPLATE.csv) continue;;
+            esac
+            mkdir -p "submission/SOC_Attack_Path_Explorer/$(dirname "$item")"
+            cp "$item" "submission/SOC_Attack_Path_Explorer/$item"
+          done < <(git ls-files -z)
+          mkdir -p submission/SOC_Attack_Path_Explorer/alternative_outputs
+          cp alternative_outputs/parallel_coordinates.html alternative_outputs/sunburst.html submission/SOC_Attack_Path_Explorer/alternative_outputs/
+          test -s submission/SOC_Attack_Path_Explorer/ad_sampledata.zip
+          test -s submission/SOC_Attack_Path_Explorer/START_WINDOWS.bat
+          test -s submission/SOC_Attack_Path_Explorer/SUBMISSION_README.md
+          cd submission
+          zip -qr SOC_Attack_Path_Explorer_Source_and_Alternatives.zip SOC_Attack_Path_Explorer
+          unzip -tq SOC_Attack_Path_Explorer_Source_and_Alternatives.zip
+          ls -lh SOC_Attack_Path_Explorer_Source_and_Alternatives.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOC_Attack_Path_Explorer_Blackboard_Program
+          path: submission/SOC_Attack_Path_Explorer_Source_and_Alternatives.zip
+          retention-days: 30
+          if-no-files-found: error
