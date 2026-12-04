@@ -74,7 +74,11 @@ class SimulationWorkflowTests(unittest.TestCase):
         rec_id=records[0]['value']
         result=dashboard.update_simulation_comparison(selected,self.target,rec_id,None)
         self.assertEqual(len(result),7)
-        self.assertEqual(len(result[3]),5)
+        # Five per-account outcomes must remain available in expandable details,
+        # without duplicating them as prominent cards below the visual.
+        detail_table=result[1][0]
+        self.assertEqual(len(detail_table.children[1].children),5)
+        self.assertEqual(result[3],[])
         self.assertEqual(len(path_delta(self.data,selected,self.target,rec_id)),5)
         choices,_=dashboard.select_simulation_route(selected,self.target,rec_id)
         self.assertTrue(choices)
