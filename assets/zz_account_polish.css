@@ -204,3 +204,12 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .simulation-verdict-remaining{display:block;margin:7px 0;font-size:12px;color:#325773;overflow-wrap:anywhere}
 .simulation-verdict-note{display:block;font-size:11px;color:#758399;line-height:1.4}
 @media(max-width:540px){.exposure-comparison{grid-template-columns:1fr}}
+
+/* Simulation is a visual comparison, not a second narrative dashboard. */
+.visual-verdict{display:flex!important;align-items:center;flex-wrap:wrap;gap:8px 12px!important;padding:9px 12px!important;margin:8px 0!important;border-radius:9px}
+.visual-verdict .verdict-symbol{font-size:12px;color:#c18a35;flex:none}
+.visual-verdict.impact-good .verdict-symbol{color:#318d80}
+.visual-verdict .simulation-verdict-title{font-size:12px;font-weight:800;white-space:nowrap}
+.visual-verdict .verdict-capability{display:inline-block;font-size:12px;font-weight:650;color:#a56f30;white-space:normal}
+.visual-verdict .verdict-reachability{font-size:12px;font-weight:650;color:#48677e;white-space:normal;margin-left:auto}
+@media(max-width:700px){.visual-verdict .verdict-reachability{margin-left:0}}
