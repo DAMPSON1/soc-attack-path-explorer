@@ -1,4 +1,4 @@
-# Design alternatives and evaluation notes — Group D
+# Design alternatives and evaluation notes — IFSC 54503
 
 ## Refined question
 **Why does the selected identity have a modeled path to a privileged target, which relationship types make it possible, and does a hypothetical record removal eliminate or reroute the path?**
@@ -38,5 +38,5 @@ Use at least three reproducible tasks with the same input dataset and measure su
 
 These tasks define the evaluation procedure. Record observed results and measurements when testing is conducted.
 
-## Required individual contribution details
-Document each team member's confirmed responsibilities in the final presentation.
+## Individual presentation
+The final presentation is delivered by Eric Amoah Dampson, the sole remaining project member. Describe the implementation and design work accurately, based on the project history.
