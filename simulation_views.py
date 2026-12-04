@@ -8,6 +8,42 @@ from plotly.subplots import make_subplots
 from data_engine import analyze, graph_after_removal, TRAVERSABLE
 
 
+
+# Descriptions are qualitative permission capabilities, not a risk rating.
+PERMISSION_CAPABILITIES = {
+    'WriteDacl':'change access permissions',
+    'WriteOwner':'change object ownership',
+    'Owns':'control ownership-related permissions',
+    'GenericAll':'broad object control',
+    'GenericWrite':'modify object properties',
+    'AddMember':'add group members',
+    'MemberOf':'retain group membership',
+    'ForceChangePassword':'reset a user password',
+    'AllExtendedRights':'use extended object rights',
+    'GetChangesAll':'replication-related rights',
+    'DCSync':'replication-related rights',
+    'AdminTo':'administrative access to a computer',
+    'AllowedToAct':'resource-based delegation rights',
+    'AddKeyCredentialLink':'modify key credentials',
+}
+
+def permission_impact_summary(excluded, remaining):
+    """Brief factual capability assessment; not a security-risk score."""
+    kind=excluded.get('relation','Unknown')
+    action=PERMISSION_CAPABILITIES.get(kind,'a relationship capability')
+    remaining_kinds={r.get('relation') for r in remaining}
+    if not remaining:
+        return f"{kind} ({action}) excluded; this modeled connection is no longer supported."
+    if 'GenericAll' in remaining_kinds:
+        return f"{kind} ({action}) excluded; GenericAll still grants broad object control. Exposure persists."
+    if kind=='WriteDacl' and ('Owns' in remaining_kinds or 'WriteOwner' in remaining_kinds):
+        return 'ACL editing record excluded; ownership-related rights remain. Exposure persists.'
+    if kind in remaining_kinds:
+        return f"{kind} ({action}) still exists through another record. Capability remains."
+    if remaining_kinds=={'MemberOf'}:
+        return f"{kind} ({action}) excluded; group membership remains. Its privileges need review."
+    return f"{kind} ({action}) excluded; other rights remain. Risk reduction is not established."
+
 def path_delta(data, sources, target, removed=None):
     """Summarize path reachability and alternatives for selected starting accounts."""
     sources=list(dict.fromkeys(sources or []))[:5]
@@ -127,7 +163,11 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
                         line=dict(color='#c6574f',width=4,dash='dash'),
-                        hovertemplate='Removed connection<extra></extra>',
+                        hovertemplate=(
+                            f"<b>Connection removed</b><br>{record['relation']} "
+                            f"· record #{record['record_id']} excluded<br>"
+                            f"<b>Exposure:</b> {permission_impact_summary(record,[])}"
+                            "<extra></extra>"),
                         showlegend=False),row=1,col=2)
                 else:
                     remaining_records=[
@@ -148,6 +188,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         +'<b>Still supporting this connection:</b><br>'
                         +('<br>'.join(record_lines[:12]) if record_lines else 'Other records')
                         + (f"<br>+{len(record_lines)-12} more records" if len(record_lines)>12 else '')
+                        + '<br><b>Exposure:</b> ' + permission_impact_summary(record,remaining_records)
                     )
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
                         line=dict(color='#d39c32',width=4,dash='dot'),

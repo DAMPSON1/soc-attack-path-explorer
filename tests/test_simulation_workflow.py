@@ -117,6 +117,17 @@ class SimulationWorkflowTests(unittest.TestCase):
                    if chip.children[0].children[1].children[1] is not None]
         self.assertGreaterEqual(len(subtitles),2)
 
+    def test_permission_hover_explains_capability_without_false_risk_claim(self):
+        from simulation_views import permission_impact_summary
+        removed={'relation':'WriteDacl'}
+        remaining=[{'relation':'GenericAll','record_id':2}]
+        message=permission_impact_summary(removed,remaining)
+        self.assertIn('change access permissions',message)
+        self.assertIn('GenericAll still grants broad object control',message)
+        self.assertNotIn('Risk reduced',message)
+        self.assertIn('Capability remains',permission_impact_summary(
+            removed,[{'relation':'WriteDacl','record_id':3}]))
+
     def test_dotted_connection_reports_exact_surviving_record(self):
         data={
             'objects':{'u':{'name':'BM'},'g':{'name':'Administrators'},
