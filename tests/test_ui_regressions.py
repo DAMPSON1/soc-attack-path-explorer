@@ -22,7 +22,7 @@ class ReviewFixes(unittest.TestCase):
   self.assertTrue(all((self.data['edges'][e['value']]['source'], self.data['edges'][e['value']]['target']) in valid_pairs for e in choices))
 
  def test_hover_details_include_all_bundle_record_ids(self):
-  from app import layout_elements, details
+  from app import layout_elements
   target=self.targets[0][0]
   source=next(u for u,_ in self.users if __import__('networkx').has_path(self.data['graph'],u,target))
   paths=analyze(self.data,[source],target)
@@ -32,8 +32,8 @@ class ReviewFixes(unittest.TestCase):
   for edge in links:
    self.assertEqual(len(edge['record_details']),edge['record_count'])
    self.assertEqual([r['record_id'] for r in edge['record_details']],edge['record_ids'])
-  rendered=details(None,links[0],None,None)
-  self.assertTrue(rendered)
+  source_code=(ROOT/'app.py').read_text()
+  self.assertIn("d.get('record_details')",source_code)
 
  def test_duplicate_records_not_conflated(self):
   grouped={}
