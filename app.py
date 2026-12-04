@@ -911,6 +911,24 @@ def details(node,edge,tap,tap_edge):
           html.P('Amber indicates a permission to review, not a validated risk score.',className='hint')]
  return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
 
+def _check_simulation_at_startup():
+    from simulation_qa import verify_simulation
+    sources,target,record_id=verify_simulation(BASE_DATA)
+    if simulation_button_disabled(record_id):
+        raise RuntimeError('Simulation QA: valid record incorrectly disables simulation')
+    output=update_simulation_comparison(sources,target,record_id,None)
+    if len(output)!=7 or not output[2] or output[5].get('display')!='flex':
+        raise RuntimeError('Simulation QA: simulated comparison did not render its outcome')
+    baseline=update_simulation_comparison(sources,target,None,None)
+    if baseline[2] or baseline[5].get('display')!='none':
+        raise RuntimeError('Simulation QA: restore did not clear the simulated outcome')
+    print('Simulation startup QA passed',flush=True)
+
+
+if os.environ.get('SOC_SKIP_STARTUP_QA')!='1':
+    _check_simulation_at_startup()
+
+
 if __name__ == '__main__':
     app.run(
         debug=os.environ.get('DASH_DEBUG','0')=='1',
