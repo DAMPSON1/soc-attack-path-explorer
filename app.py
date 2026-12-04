@@ -942,12 +942,14 @@ def edge_hover_card(edge,node):
         return [],{'display':'none'}
     records=edge.get('record_details') or [{'relation':r,'record_id':None}
                                             for r in edge.get('relations',[])]
-    lines=[html.Div(str(r['relation'])+
-                    (f" · #{r['record_id']}" if r.get('record_id') is not None else ''),
-                    className='edge-hover-record') for r in records[:7]]
-    if len(records)>7:
-        lines.append(html.Div(f"+{len(records)-7} more · see Details on demand",
-                              className='edge-hover-more'))
+    # Group parallel records by permission type; preserve every individual ID.
+    grouped=collections.defaultdict(list)
+    for item in records:
+        grouped[str(item['relation'])].append(item.get('record_id'))
+    lines=[html.Div(
+        relation+(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
+                  if any(rid is not None for rid in ids) else ''),
+        className='edge-hover-record') for relation,ids in grouped.items()]
     return [html.B('Connection records',className='edge-hover-heading'),
             html.Div(lines,className='edge-hover-list')],{'display':'block'}
 
