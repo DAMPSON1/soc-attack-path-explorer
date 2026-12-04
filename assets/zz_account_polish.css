@@ -232,3 +232,51 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .edge-hover-record{padding:2px 0;white-space:normal;overflow-wrap:anywhere}
 .edge-hover-more{font-size:10px;color:#718398;padding-top:3px}
 @media(max-width:660px){.edge-hover-card{right:5px;top:5px;max-width:54%;padding:7px 9px}}
+
+/* FINAL PALETTE — investigative graphite / warm stone / field sage / copper. */
+:root{--soc-ink:#263b33;--soc-forest:#426e5e;--soc-copper:#ae633d;--soc-stone:#f5f1e9;--soc-line:#ddd7cc;--soc-soft:#f9f6f0}
+body{background:#f5f1e9!important;color:#263b33!important}
+.topbar{background:#263630!important;box-shadow:0 3px 15px #18282018!important}
+.content{background:transparent!important}
+.workspace .panel,.center,.side .panel,.right .panel{border-color:#ddd7cc!important;background:#fffdfa!important}
+.view-tab{background:#f0ede6!important;color:#425b50!important;border-bottom-color:transparent!important}
+.view-tab-selected{background:#fffdfa!important;color:#8f512f!important;border-bottom-color:#b86e45!important;box-shadow:inset 0 -2px 0 #b86e45!important}
+.primary-btn,.upload-title{background:#426e5e!important;border-color:#426e5e!important;color:#fff!important}
+.primary-btn:hover{background:#365b4e!important}
+.secondary-btn{background:#f4efe6!important;color:#2d5345!important;border-color:#cbd8cd!important}
+.account-chip{background:#fffdfa!important;border-color:#ded9cc!important;color:#2c4037!important}
+.account-chip:hover{background:#f0f4ed!important;border-color:#8ca896!important}
+.account-chip.is-selected,.account-chip.is-selected:hover{background:#426e5e!important;border-color:#426e5e!important;color:#fff!important;box-shadow:0 4px 10px #426e5e24!important}
+.account-domain{color:#688072!important}
+.account-chip.is-selected .account-domain{color:#e6f1e7!important}
+.tab-content h3,.canvas-header h3,.panel-title,.headline h1{color:#293c32!important}
+.matrix-controls,.simulation-toolbar{background:#f9f6f0!important;border-color:#e5dacc!important}
+.simulation-toolbar{box-shadow:0 3px 9px #5c503019!important}
+.matrix-scroll{background:#fffdfa!important;border-color:#dfd8ce!important}
+.matrix-key{color:#344e41!important;font-size:13px!important;font-weight:700!important}
+#network{background:radial-gradient(circle at center,#fffdfa 0%,#f9f7f1 75%,#f1eee5 100%)!important}
+.network-hover-hint,.simulation-hover-hint{
+  display:block!important;font-size:13px!important;font-weight:750!important;
+  color:#2a5142!important;background:#f4eee0!important;
+  padding:8px 12px!important;margin:5px 0 7px!important;
+  border-left:4px solid #b87541!important;border-radius:0 6px 6px 0!important;
+  line-height:1.35!important
+}
+.simulation-legend{color:#384e42!important;font-size:12px!important}
+.edge-hover-card{background:#fffdf6!important;border:1px solid #d7b989!important;
+  border-left:4px solid #b2753b!important;box-shadow:0 7px 20px #253d3029!important}
+.edge-hover-heading{color:#30493a!important;font-weight:800!important;font-size:13px!important}
+.edge-hover-list{color:#3f5848!important;font-size:12px!important}
+.simulation-click-evidence{background:#fff8ed;border:1px solid #d8bc94;
+  border-left:4px solid #b2763d;border-radius:8px;padding:10px 13px;
+  margin:4px 0 8px;color:#354b3e;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.simulation-click-evidence>div{margin-top:3px}
+.evidence-impact-note{font-weight:650;color:#80572d}
+.visual-verdict{background:#f9f5ec!important;border-color:#b78752!important}
+.visual-verdict .simulation-verdict-title{color:#2e4037!important}
+.visual-verdict .verdict-capability{color:#935e2e!important}
+.visual-verdict .verdict-reachability{color:#426e5e!important}
+.source-current,.source-feedback{background:#f6f1e9!important;color:#476454!important}
+@media(max-width:720px){
+  .network-hover-hint,.simulation-hover-hint{font-size:12px!important;padding:8px!important}
+}

@@ -8,7 +8,7 @@ import networkx as nx
 import plotly.graph_objects as go
 from data_engine import load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
 from visual_modes import containment_graph, hierarchy, target_radius, explore
-from simulation_views import comparison_figure, path_delta
+from simulation_views import comparison_figure, path_delta, permission_impact_summary
 from investigation_options import simulation_record_options
 from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
@@ -86,7 +86,7 @@ GUIDE = {
  'HasSession':('Observed session','A session relationship; not by itself proof of an exploitable route.'),
  'GetChangesAll':('Directory replication right','A directory replication permission; assess together with other required rights.'),
 }
-COLORS={'User':'#397dcc','Group':'#885bbf','Computer':'#168e89','Domain':'#db9652','Unresolved':'#94a3b8'}
+COLORS={'User':'#537d93','Group':'#81657d','Computer':'#4b8370','Domain':'#db9652','Unresolved':'#94a3b8'}
 app=Dash(__name__,title='SOC Attack Path Explorer | BloodHound',suppress_callback_exceptions=True)
 server=app.server
 server.secret_key=os.environ.get('SOC_SESSION_SECRET') or os.urandom(32)
@@ -193,23 +193,23 @@ def layout_elements(paths, sources, target, mode, removed=None):
  return elems,counts
 
 STYLE=[
- {'selector':'node','style':{'label':'data(label)','background-color':'#718096','width':49,'height':49,'font-size':11,'font-weight':600,'color':'#263449','text-valign':'bottom','text-margin-y':11,'text-background-color':'#ffffff','text-background-opacity':.93,'text-background-padding':'3px','text-wrap':'wrap','text-max-width':'138px','border-width':3,'border-color':'#fff','overlay-padding':7}},
- {'selector':'node[kind="User"]','style':{'background-color':'#397dcc'}},
- {'selector':'node[kind="Group"]','style':{'background-color':'#885bbf'}},
- {'selector':'node[kind="Computer"]','style':{'background-color':'#168e89'}},
- {'selector':'.source','style':{'border-color':'#1d4ed8','border-width':4,'width':50,'height':50}},
- {'selector':'.target','style':{'background-color':'#e45c59','border-color':'#b91c1c','width':63,'height':63,'font-size':11}},
- {'selector':'.shared','style':{'border-color':'#fbbf24','border-width':7,'width':57,'height':57}},
- {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#e59b33','width':70,'height':44}},
- {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#14b8a6','width':60,'height':37}},
+ {'selector':'node','style':{'label':'data(label)','background-color':'#88968a','width':49,'height':49,'font-size':11,'font-weight':600,'color':'#293b34','text-valign':'bottom','text-margin-y':11,'text-background-color':'#ffffff','text-background-opacity':.93,'text-background-padding':'3px','text-wrap':'wrap','text-max-width':'138px','border-width':3,'border-color':'#fff','overlay-padding':7}},
+ {'selector':'node[kind="User"]','style':{'background-color':'#537d93'}},
+ {'selector':'node[kind="Group"]','style':{'background-color':'#81657d'}},
+ {'selector':'node[kind="Computer"]','style':{'background-color':'#4b8370'}},
+ {'selector':'.source','style':{'border-color':'#345c6e','border-width':4,'width':50,'height':50}},
+ {'selector':'.target','style':{'background-color':'#ba604f','border-color':'#913e36','width':63,'height':63,'font-size':11}},
+ {'selector':'.shared','style':{'border-color':'#d4a345','border-width':7,'width':57,'height':57}},
+ {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#b98443','width':70,'height':44}},
+ {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#5d957a','width':60,'height':37}},
  {'selector':'node[kind="Computer"]','style':{'shape':'rectangle'}},
- {'selector':'edge.review-link','style':{'line-color':'#cd9746','target-arrow-color':'#cd9746','width':4}},
+ {'selector':'edge.review-link','style':{'line-color':'#b58b37','target-arrow-color':'#b58b37','width':4}},
  {'selector':'.dimmed','style':{'opacity':0.10,'text-opacity':0.05}},
- {'selector':'.spotlight','style':{'border-color':'#f59e0b','border-width':7,'opacity':1}},
- {'selector':'edge.spotlight','style':{'line-color':'#f59e0b','target-arrow-color':'#f59e0b','width':5,'opacity':1}},
+ {'selector':'.spotlight','style':{'border-color':'#c18d39','border-width':7,'opacity':1}},
+ {'selector':'edge.spotlight','style':{'line-color':'#c18d39','target-arrow-color':'#c18d39','width':5,'opacity':1}},
  {'selector':'.isolated','style':{'opacity':.35}},
- {'selector':'edge','style':{'curve-style':'bezier','line-color':'#43b89c','target-arrow-color':'#43b89c','target-arrow-shape':'triangle','arrow-scale':1.05,'width':3,'opacity':.7,'label':'data(label)','font-size':12,'color':'#465669','text-rotation':'autorotate','text-background-color':'#fff','text-background-opacity':.95,'text-background-padding':'3px'}},
- {'selector':':selected','style':{'overlay-color':'#60a5fa','overlay-opacity':.18,'overlay-padding':9}}
+ {'selector':'edge','style':{'curve-style':'bezier','line-color':'#6c9a86','target-arrow-color':'#6c9a86','target-arrow-shape':'triangle','arrow-scale':1.05,'width':3,'opacity':.7,'label':'data(label)','font-size':12,'color':'#40584e','text-rotation':'autorotate','text-background-color':'#fff','text-background-opacity':.95,'text-background-padding':'3px'}},
+ {'selector':':selected','style':{'overlay-color':'#b88c55','overlay-opacity':.18,'overlay-padding':9}}
 ]
 
 # GRAPH-STRUCTURAL INDICATORS. These are not security risk scores or proof of exploitability.
@@ -241,7 +241,7 @@ def ranking_figure(domain,selected,removed=None):
         return chart_shell(go.Figure().add_annotation(text='No accounts reach indexed high-value targets in this scope',showarrow=False))
     counts=[m['targets'] for m in rows][::-1]
     fig=go.Figure(go.Bar(y=[m['label'] for m in rows][::-1],x=counts,
-        orientation='h',marker_color=['#326aa6' if m['id'] in (selected or []) else '#5fa6a3' for m in rows][::-1],
+        orientation='h',marker_color=['#536f87' if m['id'] in (selected or []) else '#7da18b' for m in rows][::-1],
         marker_line_color='#ffffff',marker_line_width=1,
         text=counts,textposition='outside',cliponaxis=False,
         customdata=[m['id'] for m in rows][::-1],hovertemplate='%{y}<br>Reachable high-value targets: %{x}<extra></extra>'))
@@ -277,7 +277,8 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
     rev=graph.reverse(copy=False)
     distances={t:nx.single_source_shortest_path_length(rev,t) for t in targets}
     cells=[[1 if m['id'] in distances[t] else 0 for t in targets] for m in shown]
-    hop_text=[[str(distances[t][m['id']]) if m['id'] in distances[t] else '—'
+    hop_text=[[f"{distances[t][m['id']]} {'hop' if distances[t][m['id']]==1 else 'hops'}"
+               if m['id'] in distances[t] else '—'
                for t in targets] for m in shown]
     labels=[]
     for t in targets:
@@ -290,18 +291,18 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
         z=cells,x=labels,y=[m['label'] for m in shown],
         text=hop_text,texttemplate='%{text}',textfont=dict(size=12),
         customdata=[[m['id']+'|||'+t for t in targets] for m in shown],
-        colorscale=[[0,'#eaf0f6'],[.49,'#eaf0f6'],[.5,'#4ba9a0'],[1,'#4ba9a0']],
+        colorscale=[[0,'#f1ece5'],[.49,'#f1ece5'],[.5,'#7aa59a'],[1,'#7aa59a']],
         zmin=0,zmax=1,showscale=False,xgap=3,ygap=3,
-        hovertemplate='Account: %{y}<br>Target: %{x}<br>Reachable: %{z}<br>Shortest hops: %{text}<extra></extra>'))
+        hovertemplate='<b>%{y} → %{x}</b><br>Shortest path: %{text}<extra></extra>'))
     fig.update_yaxes(autorange='reversed',tickfont=dict(size=11))
     fig.update_xaxes(tickangle=-28,tickfont=dict(size=11))
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-        margin=dict(l=155,r=35,t=25,b=145),height=max(320,min(640,155+len(shown)*31)),
-        width=max(570,190+len(targets)*110),font=dict(family='Arial',size=12,color='#28425d'))
+        margin=dict(l=155,r=25,t=26,b=95),height=max(265,min(680,195+len(shown)*38)),
+        width=max(390,180+len(targets)*118),font=dict(family='Arial',size=12,color='#28425d'))
     if target in targets and target_mode!='selected':
         index=targets.index(target)
         fig.add_shape(type='rect',x0=index-.49,x1=index+.49,y0=-.48,y1=len(shown)-.52,
-            line=dict(color='#2b6bb5',width=3),fillcolor='rgba(0,0,0,0)')
+            line=dict(color='#ae603a',width=3),fillcolor='rgba(0,0,0,0)')
     return fig
 
 
@@ -322,7 +323,7 @@ def dimensions_figure(domain,selected,removed=None):
     lengths=[m['shortest'] or 0 for m in rows]
     degrees=[math.log1p(m['direct_out']) for m in rows]
     sel=[1 if m['id'] in (selected or []) else 0 for m in rows]
-    fig=go.Figure(go.Parcoords(line=dict(color=sel,colorscale=[[0,'#c5d3e2'],[.49,'#c5d3e2'],[.5,'#ed8c35'],[1,'#ed8c35']],cmin=0,cmax=1,showscale=False),
+    fig=go.Figure(go.Parcoords(line=dict(color=sel,colorscale=[[0,'#d6dbd3'],[.49,'#d6dbd3'],[.5,'#b8794a'],[1,'#b8794a']],cmin=0,cmax=1,showscale=False),
        dimensions=[dict(range=[0,max(1,max(targets))],label='Targets reachable',values=targets),
          dict(range=[0,max(2,max(lengths))],label='Shortest hops',values=lengths),
          dict(range=[0,max(2,max(degrees))],label='Log(1 + outgoing pairs)',values=degrees)]))
@@ -403,11 +404,11 @@ def serve_layout():
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='canvas-header',children=[
         html.H3('Attack paths'),
-        html.Div([html.Span('●',style={'color':'#397dcc'}),' User · ',
-                  html.Span('●',style={'color':'#885bbf'}),' Group · ',
-                  html.Span('■',style={'color':'#168e89'}),' Computer · ',
-                  html.Span('●',style={'color':'#e45c59'}),' Target · ',
-                  html.Span('━',style={'color':'#cd9746'}),' Review'],
+        html.Div([html.Span('●',style={'color':'#537d93'}),' User · ',
+                  html.Span('●',style={'color':'#81657d'}),' Group · ',
+                  html.Span('■',style={'color':'#4b8370'}),' Computer · ',
+                  html.Span('●',style={'color':'#ba604f'}),' Target · ',
+                  html.Span('━',style={'color':'#b58b37'}),' Review'],
                  className='legend')]),
       html.Div([html.Button('Reset focus',id='clear-highlight',n_clicks=0,className='secondary-btn')],className='graph-quick-actions'),
       html.Details([html.Summary('Graph appearance'),
@@ -419,7 +420,7 @@ def serve_layout():
             dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
-      html.Div('Hover a connection to see all bundled permission records · +N = extra relationship types',
+      html.Div('ⓘ  Hover or click a connection for bundled permissions and record IDs · +N = extra types',
                className='network-hover-hint'),
       html.Div([
         cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':95},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
@@ -438,7 +439,7 @@ def serve_layout():
      ]),
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('Reachability matrix'),
-       html.P('Number = shortest hops · — = no route · Click a cell to open its path',className='matrix-key'),
+       html.P('Cell value = shortest path in hops · — = no route · Click a cell to inspect the route',className='matrix-key'),
        html.Div(id='matrix-selection-summary',style={'display':'none'}),
        html.Div([
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
@@ -470,9 +471,10 @@ def serve_layout():
          html.Span([html.Span(className='legend-line removed'),' Removed connection']),
          html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
        ],className='simulation-legend',id='simulation-key'),
-       html.Div('Hover the amber dotted or red dashed connection for removed and remaining permissions.',
+       html.Div('ⓘ  Hover or click the dotted / dashed connection for permission changes and remaining exposure.',
                 className='simulation-hover-hint'),
-       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
+       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'500px'}),
+       html.Div(id='simulation-click-evidence',className='simulation-click-evidence',style={'display':'none'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
        html.Div([
@@ -935,23 +937,65 @@ def highlight_neighbors(focus,elements,label_size,node_size):
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
     return styles+extras
 
-@app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
-              Input('network','mouseoverEdgeData'),Input('network','mouseoverNodeData'))
-def edge_hover_card(edge,node):
-    if ctx.triggered_id!='network.mouseoverEdgeData' or not edge or 'relation' not in edge:
-        return [],{'display':'none'}
+def edge_evidence_card(edge):
+    """Summarize every distinct bundled permission and the exact record IDs."""
+    if not edge or 'relation' not in edge:
+        return []
     records=edge.get('record_details') or [{'relation':r,'record_id':None}
                                             for r in edge.get('relations',[])]
-    # Group parallel records by permission type; preserve every individual ID.
     grouped=collections.defaultdict(list)
     for item in records:
         grouped[str(item['relation'])].append(item.get('record_id'))
-    lines=[html.Div(
-        relation+(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
-                  if any(rid is not None for rid in ids) else ''),
-        className='edge-hover-record') for relation,ids in grouped.items()]
-    return [html.B('Connection records',className='edge-hover-heading'),
-            html.Div(lines,className='edge-hover-list')],{'display':'block'}
+    lines=[html.Div([
+        html.B(relation),
+        html.Span(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
+                  if any(rid is not None for rid in ids) else '')
+    ],className='edge-hover-record') for relation,ids in grouped.items()]
+    return [html.B('Bundled permission records',className='edge-hover-heading'),
+            html.Div(lines,className='edge-hover-list')]
+
+def changed_connection_evidence(data,removed):
+    """Permission evidence for the two objects touched by a simulated record exclusion."""
+    if removed is None:return []
+    record=data['edges'][int(removed)]
+    a,b=record['source'],record['target']
+    remaining=[r for r in data['edges']
+               if r['source']==a and r['target']==b and r['record_id']!=record['record_id']
+               and r['relation'] in TRAVERSABLE]
+    names=lambda n: data['objects'].get(n,{}).get('name',n)
+    return [
+        html.B(f"{names(a)} → {names(b)}"),
+        html.Div(f"Excluded: {record['relation']} · #{record['record_id']}"),
+        html.Div('Remaining: '+(', '.join(f"{r['relation']} #{r['record_id']}" for r in remaining)
+                     if remaining else 'No supporting records on this connection')),
+        html.Div(permission_impact_summary(record,remaining),className='evidence-impact-note')
+    ]
+
+@app.callback(Output('simulation-click-evidence','children'),
+              Output('simulation-click-evidence','style'),
+              Input('simulation-compare','clickData'),Input('removed-store','data'))
+def click_changed_connection(click_data,removed):
+    if removed is None or not click_data or not click_data.get('points'):
+        return [],{'display':'none'}
+    point=click_data['points'][0]
+    if point.get('customdata')!='changed':
+        return [],{'display':'none'}
+    return changed_connection_evidence(active_data(),removed),{'display':'block'}
+
+@app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
+              Input('network','mouseoverEdgeData'),Input('network','tapEdgeData'),
+              Input('network','mouseoverNodeData'),Input('network','tapNodeData'))
+def edge_hover_card(hover_edge,tap_edge,hover_node,tap_node):
+    changed=ctx.triggered_prop_ids
+    # Tapping an edge is a reliable alternative to pointer hover.
+    if 'network.tapEdgeData' in changed and tap_edge:
+        edge=tap_edge
+    elif 'network.mouseoverEdgeData' in changed and hover_edge:
+        edge=hover_edge
+    else:
+        return [],{'display':'none'}
+    card=edge_evidence_card(edge)
+    return (card,{'display':'block'}) if card else ([],{'display':'none'})
 
 @app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
 def details(node,edge,tap,tap_edge):
