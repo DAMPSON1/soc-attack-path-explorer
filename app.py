@@ -86,7 +86,7 @@ GUIDE = {
  'HasSession':('Observed session','A session relationship; not by itself proof of an exploitable route.'),
  'GetChangesAll':('Directory replication right','A directory replication permission; assess together with other required rights.'),
 }
-COLORS={'User':'#397dcc','Group':'#885bbf','Computer':'#168e89','Domain':'#db9652','Unresolved':'#94a3b8'}
+COLORS={'User':'#537d93','Group':'#81657d','Computer':'#4b8370','Domain':'#db9652','Unresolved':'#94a3b8'}
 app=Dash(__name__,title='SOC Attack Path Explorer | BloodHound',suppress_callback_exceptions=True)
 server=app.server
 server.secret_key=os.environ.get('SOC_SESSION_SECRET') or os.urandom(32)
@@ -193,23 +193,23 @@ def layout_elements(paths, sources, target, mode, removed=None):
  return elems,counts
 
 STYLE=[
- {'selector':'node','style':{'label':'data(label)','background-color':'#718096','width':49,'height':49,'font-size':11,'font-weight':600,'color':'#263449','text-valign':'bottom','text-margin-y':11,'text-background-color':'#ffffff','text-background-opacity':.93,'text-background-padding':'3px','text-wrap':'wrap','text-max-width':'138px','border-width':3,'border-color':'#fff','overlay-padding':7}},
- {'selector':'node[kind="User"]','style':{'background-color':'#397dcc'}},
- {'selector':'node[kind="Group"]','style':{'background-color':'#885bbf'}},
- {'selector':'node[kind="Computer"]','style':{'background-color':'#168e89'}},
- {'selector':'.source','style':{'border-color':'#1d4ed8','border-width':4,'width':50,'height':50}},
- {'selector':'.target','style':{'background-color':'#e45c59','border-color':'#b91c1c','width':63,'height':63,'font-size':11}},
- {'selector':'.shared','style':{'border-color':'#fbbf24','border-width':7,'width':57,'height':57}},
- {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#e59b33','width':70,'height':44}},
- {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#14b8a6','width':60,'height':37}},
+ {'selector':'node','style':{'label':'data(label)','background-color':'#88968a','width':49,'height':49,'font-size':11,'font-weight':600,'color':'#293b34','text-valign':'bottom','text-margin-y':11,'text-background-color':'#ffffff','text-background-opacity':.93,'text-background-padding':'3px','text-wrap':'wrap','text-max-width':'138px','border-width':3,'border-color':'#fff','overlay-padding':7}},
+ {'selector':'node[kind="User"]','style':{'background-color':'#537d93'}},
+ {'selector':'node[kind="Group"]','style':{'background-color':'#81657d'}},
+ {'selector':'node[kind="Computer"]','style':{'background-color':'#4b8370'}},
+ {'selector':'.source','style':{'border-color':'#345c6e','border-width':4,'width':50,'height':50}},
+ {'selector':'.target','style':{'background-color':'#ba604f','border-color':'#913e36','width':63,'height':63,'font-size':11}},
+ {'selector':'.shared','style':{'border-color':'#d4a345','border-width':7,'width':57,'height':57}},
+ {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#b98443','width':70,'height':44}},
+ {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#5d957a','width':60,'height':37}},
  {'selector':'node[kind="Computer"]','style':{'shape':'rectangle'}},
- {'selector':'edge.review-link','style':{'line-color':'#cd9746','target-arrow-color':'#cd9746','width':4}},
+ {'selector':'edge.review-link','style':{'line-color':'#b58b37','target-arrow-color':'#b58b37','width':4}},
  {'selector':'.dimmed','style':{'opacity':0.10,'text-opacity':0.05}},
- {'selector':'.spotlight','style':{'border-color':'#f59e0b','border-width':7,'opacity':1}},
- {'selector':'edge.spotlight','style':{'line-color':'#f59e0b','target-arrow-color':'#f59e0b','width':5,'opacity':1}},
+ {'selector':'.spotlight','style':{'border-color':'#c18d39','border-width':7,'opacity':1}},
+ {'selector':'edge.spotlight','style':{'line-color':'#c18d39','target-arrow-color':'#c18d39','width':5,'opacity':1}},
  {'selector':'.isolated','style':{'opacity':.35}},
- {'selector':'edge','style':{'curve-style':'bezier','line-color':'#43b89c','target-arrow-color':'#43b89c','target-arrow-shape':'triangle','arrow-scale':1.05,'width':3,'opacity':.7,'label':'data(label)','font-size':12,'color':'#465669','text-rotation':'autorotate','text-background-color':'#fff','text-background-opacity':.95,'text-background-padding':'3px'}},
- {'selector':':selected','style':{'overlay-color':'#60a5fa','overlay-opacity':.18,'overlay-padding':9}}
+ {'selector':'edge','style':{'curve-style':'bezier','line-color':'#6c9a86','target-arrow-color':'#6c9a86','target-arrow-shape':'triangle','arrow-scale':1.05,'width':3,'opacity':.7,'label':'data(label)','font-size':12,'color':'#40584e','text-rotation':'autorotate','text-background-color':'#fff','text-background-opacity':.95,'text-background-padding':'3px'}},
+ {'selector':':selected','style':{'overlay-color':'#b88c55','overlay-opacity':.18,'overlay-padding':9}}
 ]
 
 # GRAPH-STRUCTURAL INDICATORS. These are not security risk scores or proof of exploitability.
@@ -241,7 +241,7 @@ def ranking_figure(domain,selected,removed=None):
         return chart_shell(go.Figure().add_annotation(text='No accounts reach indexed high-value targets in this scope',showarrow=False))
     counts=[m['targets'] for m in rows][::-1]
     fig=go.Figure(go.Bar(y=[m['label'] for m in rows][::-1],x=counts,
-        orientation='h',marker_color=['#326aa6' if m['id'] in (selected or []) else '#5fa6a3' for m in rows][::-1],
+        orientation='h',marker_color=['#536f87' if m['id'] in (selected or []) else '#7da18b' for m in rows][::-1],
         marker_line_color='#ffffff',marker_line_width=1,
         text=counts,textposition='outside',cliponaxis=False,
         customdata=[m['id'] for m in rows][::-1],hovertemplate='%{y}<br>Reachable high-value targets: %{x}<extra></extra>'))
@@ -323,7 +323,7 @@ def dimensions_figure(domain,selected,removed=None):
     lengths=[m['shortest'] or 0 for m in rows]
     degrees=[math.log1p(m['direct_out']) for m in rows]
     sel=[1 if m['id'] in (selected or []) else 0 for m in rows]
-    fig=go.Figure(go.Parcoords(line=dict(color=sel,colorscale=[[0,'#c5d3e2'],[.49,'#c5d3e2'],[.5,'#ed8c35'],[1,'#ed8c35']],cmin=0,cmax=1,showscale=False),
+    fig=go.Figure(go.Parcoords(line=dict(color=sel,colorscale=[[0,'#d6dbd3'],[.49,'#d6dbd3'],[.5,'#b8794a'],[1,'#b8794a']],cmin=0,cmax=1,showscale=False),
        dimensions=[dict(range=[0,max(1,max(targets))],label='Targets reachable',values=targets),
          dict(range=[0,max(2,max(lengths))],label='Shortest hops',values=lengths),
          dict(range=[0,max(2,max(degrees))],label='Log(1 + outgoing pairs)',values=degrees)]))
@@ -404,11 +404,11 @@ def serve_layout():
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='canvas-header',children=[
         html.H3('Attack paths'),
-        html.Div([html.Span('●',style={'color':'#397dcc'}),' User · ',
-                  html.Span('●',style={'color':'#885bbf'}),' Group · ',
-                  html.Span('■',style={'color':'#168e89'}),' Computer · ',
-                  html.Span('●',style={'color':'#e45c59'}),' Target · ',
-                  html.Span('━',style={'color':'#cd9746'}),' Review'],
+        html.Div([html.Span('●',style={'color':'#537d93'}),' User · ',
+                  html.Span('●',style={'color':'#81657d'}),' Group · ',
+                  html.Span('■',style={'color':'#4b8370'}),' Computer · ',
+                  html.Span('●',style={'color':'#ba604f'}),' Target · ',
+                  html.Span('━',style={'color':'#b58b37'}),' Review'],
                  className='legend')]),
       html.Div([html.Button('Reset focus',id='clear-highlight',n_clicks=0,className='secondary-btn')],className='graph-quick-actions'),
       html.Details([html.Summary('Graph appearance'),
