@@ -277,7 +277,8 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
     rev=graph.reverse(copy=False)
     distances={t:nx.single_source_shortest_path_length(rev,t) for t in targets}
     cells=[[1 if m['id'] in distances[t] else 0 for t in targets] for m in shown]
-    hop_text=[[str(distances[t][m['id']]) if m['id'] in distances[t] else '—'
+    hop_text=[[f"{distances[t][m['id']]} {'hop' if distances[t][m['id']]==1 else 'hops'}"
+               if m['id'] in distances[t] else '—'
                for t in targets] for m in shown]
     labels=[]
     for t in targets:
@@ -290,18 +291,18 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
         z=cells,x=labels,y=[m['label'] for m in shown],
         text=hop_text,texttemplate='%{text}',textfont=dict(size=12),
         customdata=[[m['id']+'|||'+t for t in targets] for m in shown],
-        colorscale=[[0,'#eaf0f6'],[.49,'#eaf0f6'],[.5,'#4ba9a0'],[1,'#4ba9a0']],
+        colorscale=[[0,'#f1ece5'],[.49,'#f1ece5'],[.5,'#7aa59a'],[1,'#7aa59a']],
         zmin=0,zmax=1,showscale=False,xgap=3,ygap=3,
-        hovertemplate='Account: %{y}<br>Target: %{x}<br>Reachable: %{z}<br>Shortest hops: %{text}<extra></extra>'))
+        hovertemplate='<b>%{y} → %{x}</b><br>Shortest path: %{text}<extra></extra>'))
     fig.update_yaxes(autorange='reversed',tickfont=dict(size=11))
     fig.update_xaxes(tickangle=-28,tickfont=dict(size=11))
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-        margin=dict(l=155,r=35,t=25,b=145),height=max(320,min(640,155+len(shown)*31)),
-        width=max(570,190+len(targets)*110),font=dict(family='Arial',size=12,color='#28425d'))
+        margin=dict(l=155,r=25,t=26,b=95),height=max(265,min(680,195+len(shown)*38)),
+        width=max(390,180+len(targets)*118),font=dict(family='Arial',size=12,color='#28425d'))
     if target in targets and target_mode!='selected':
         index=targets.index(target)
         fig.add_shape(type='rect',x0=index-.49,x1=index+.49,y0=-.48,y1=len(shown)-.52,
-            line=dict(color='#2b6bb5',width=3),fillcolor='rgba(0,0,0,0)')
+            line=dict(color='#ae603a',width=3),fillcolor='rgba(0,0,0,0)')
     return fig
 
 
@@ -419,7 +420,7 @@ def serve_layout():
             dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
-      html.Div('Hover a connection to see all bundled permission records · +N = extra relationship types',
+      html.Div('ⓘ  Hover or click a connection for bundled permissions and record IDs · +N = extra types',
                className='network-hover-hint'),
       html.Div([
         cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':95},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
@@ -438,7 +439,7 @@ def serve_layout():
      ]),
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='tab-content',children=[html.H3('Reachability matrix'),
-       html.P('Number = shortest hops · — = no route · Click a cell to open its path',className='matrix-key'),
+       html.P('Cell value = shortest path in hops · — = no route · Click a cell to inspect the route',className='matrix-key'),
        html.Div(id='matrix-selection-summary',style={'display':'none'}),
        html.Div([
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
@@ -470,7 +471,7 @@ def serve_layout():
          html.Span([html.Span(className='legend-line removed'),' Removed connection']),
          html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
        ],className='simulation-legend',id='simulation-key'),
-       html.Div('Hover the amber dotted or red dashed connection for removed and remaining permissions.',
+       html.Div('ⓘ  Hover or click the dotted / dashed connection for permission changes and remaining exposure.',
                 className='simulation-hover-hint'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
        html.Div(id='simulation-impact',className='impact-strip'),
@@ -935,23 +936,37 @@ def highlight_neighbors(focus,elements,label_size,node_size):
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
     return styles+extras
 
-@app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
-              Input('network','mouseoverEdgeData'),Input('network','mouseoverNodeData'))
-def edge_hover_card(edge,node):
-    if ctx.triggered_id!='network.mouseoverEdgeData' or not edge or 'relation' not in edge:
-        return [],{'display':'none'}
+def edge_evidence_card(edge):
+    """Summarize every distinct bundled permission and the exact record IDs."""
+    if not edge or 'relation' not in edge:
+        return []
     records=edge.get('record_details') or [{'relation':r,'record_id':None}
                                             for r in edge.get('relations',[])]
-    # Group parallel records by permission type; preserve every individual ID.
     grouped=collections.defaultdict(list)
     for item in records:
         grouped[str(item['relation'])].append(item.get('record_id'))
-    lines=[html.Div(
-        relation+(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
-                  if any(rid is not None for rid in ids) else ''),
-        className='edge-hover-record') for relation,ids in grouped.items()]
-    return [html.B('Connection records',className='edge-hover-heading'),
-            html.Div(lines,className='edge-hover-list')],{'display':'block'}
+    lines=[html.Div([
+        html.B(relation),
+        html.Span(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
+                  if any(rid is not None for rid in ids) else '')
+    ],className='edge-hover-record') for relation,ids in grouped.items()]
+    return [html.B('Bundled permission records',className='edge-hover-heading'),
+            html.Div(lines,className='edge-hover-list')]
+
+@app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
+              Input('network','mouseoverEdgeData'),Input('network','tapEdgeData'),
+              Input('network','mouseoverNodeData'),Input('network','tapNodeData'))
+def edge_hover_card(hover_edge,tap_edge,hover_node,tap_node):
+    changed=ctx.triggered_prop_ids
+    # Tapping an edge is a reliable alternative to pointer hover.
+    if 'network.tapEdgeData' in changed and tap_edge:
+        edge=tap_edge
+    elif 'network.mouseoverEdgeData' in changed and hover_edge:
+        edge=hover_edge
+    else:
+        return [],{'display':'none'}
+    card=edge_evidence_card(edge)
+    return (card,{'display':'block'}) if card else ([],{'display':'none'})
 
 @app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
 def details(node,edge,tap,tap_edge):
