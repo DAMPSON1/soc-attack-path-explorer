@@ -64,6 +64,22 @@ class SimulationWorkflowTests(unittest.TestCase):
         self.assertEqual(len(result),7)
         self.assertTrue(result[2])
 
+    def test_five_account_selection_is_not_truncated(self):
+        users,_=dashboard.candidates(self.data)
+        selected=[uid for uid,_ in users if nx.has_path(self.data['graph'],uid,self.target)][:5]
+        if len(selected)<5:
+            self.skipTest('Sample dataset does not have five reachable accounts')
+        records=dashboard.record_choices('paths','',selected,self.target,'ALL',None)
+        self.assertTrue(records)
+        rec_id=records[0]['value']
+        result=dashboard.update_simulation_comparison(selected,self.target,rec_id,None)
+        self.assertEqual(len(result),7)
+        self.assertEqual(len(result[3]),5)
+        self.assertEqual(len(path_delta(self.data,selected,self.target,rec_id)),5)
+        choices,_=dashboard.select_simulation_route(selected,self.target,rec_id)
+        self.assertTrue(choices)
+        self.assertGreater(len(comparison_figure(self.data,selected,self.target,rec_id).data),0)
+
     def test_interrupted_route_when_unique_connection_removed(self):
         data={'objects':{'u':{'name':'BM'},'g':{'name':'Group'},'t':{'name':'Domain Admins'}},
               'edges':[{'source':'u','target':'g','relation':'MemberOf','record_id':0},
