@@ -382,12 +382,8 @@ def serve_layout():
     dcc.Store(id='pending-dataset',storage_type='memory')
    ])
   ]),
-  html.Div(className='headline',children=[html.Div([html.H1('Explain privileged-access paths. Test relationship changes.'),html.P('Explore access paths, compare reachability, and test relationship changes.')])]),
-  html.Div(className='metric-row',children=[
-   html.Div([html.Span('SOURCE OBJECTS'),html.Strong(f"{METRICS['raw_objects']:,}")],className='metric'),
-   html.Div([html.Span('RAW RELATIONSHIPS'),html.Strong(f"{METRICS['raw_links']:,}")],className='metric'),
-   html.Div([html.Span('TRAVERSABLE PAIRS'),html.Strong(f"{METRICS['traversable_links']:,}")],className='metric'),
-   html.Div([html.Span('SELECTED ACCOUNTS → TARGET'),html.Strong(id='reached'),html.Small('Changes as you select accounts or a target',className='metric-note')],className='metric')]),
+  html.Div(className='headline',children=[html.H1('Investigate privileged-access paths')]),
+  html.Div(html.Span(id='reached'),style={'display':'none'}),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
     card('01  Investigation scope',[
@@ -395,48 +391,47 @@ def serve_layout():
      field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
      html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
     card('Select investigation accounts',[
-     html.P('Click accounts to compare up to five identities.',className='account-picker-help'),
      dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
      html.Div(id='account-button-grid',className='account-button-grid'),
-     html.Div('Number = high-value targets reachable · click to select',className='account-picker-footnote')],cls='panel account-picker-panel'),
+     html.Div('Count = reachable targets',className='account-picker-footnote')],cls='panel account-picker-panel'),
    ]),
    html.Main(className='center',children=[
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='canvas-header',children=[html.Div([html.H3('Shared attack-path network'),html.P('Hover for definitions · Click a node to inspect · Select accounts to compare')]),html.Div([html.Span('●',style={'color':'#397dcc'}),' User  ',html.Span('●',style={'color':'#885bbf'}),' Group  ',html.Span('■',style={'color':'#168e89'}),' Computer  ',html.Span('■',style={'color':'#db9652'}),' Domain  ',html.Span('●',style={'color':'#e45c59'}),' Target  ',html.Span('◎',style={'color':'#ffb643'}),' Shared (outline)  ',html.Span('●',style={'color':'#94a3b8'}),' Other  ',html.Span('━',style={'color':'#cd9746'}),' Review permission'],className='legend')]),
-      html.Div([
-       html.Button('Reset node focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),
-       html.Div([
-         html.Label('Relationship text size',className='field-label'),
-         dcc.Slider(id='edge-label-size',min=9,max=25,step=1,value=15,
-                    marks={9:'Small',17:'Medium',25:'Large'},tooltip={'placement':'bottom','always_visible':False},
-                    updatemode='drag')
-       ],className='graph-slider'),
-       html.Div([
-         html.Label('Node size',className='field-label'),
-         dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
-                    marks={20:'Small',44:'Medium',70:'Large'},tooltip={'placement':'bottom','always_visible':False},
-                    updatemode='drag')
-       ],className='graph-slider'),
-       html.Span('Click a node to focus; reset to restore all paths.',className='hint')
-      ],style={'padding':'0 18px 12px','display':'flex','alignItems':'center','flexWrap':'wrap','gap':'8px'}),
+      html.Div(className='canvas-header',children=[
+        html.H3('Attack paths'),
+        html.Div([html.Span('●',style={'color':'#397dcc'}),' User · ',
+                  html.Span('●',style={'color':'#885bbf'}),' Group · ',
+                  html.Span('■',style={'color':'#168e89'}),' Computer · ',
+                  html.Span('●',style={'color':'#e45c59'}),' Target · ',
+                  html.Span('━',style={'color':'#cd9746'}),' Review'],
+                 className='legend')]),
+      html.Div([html.Button('Reset focus',id='clear-highlight',n_clicks=0,className='secondary-btn')],className='graph-quick-actions'),
+      html.Details([html.Summary('Graph appearance'),
+        html.Div([
+          html.Div([html.Label('Relationship labels',className='field-label'),
+            dcc.Slider(id='edge-label-size',min=9,max=25,step=1,value=15,
+              marks={9:'Small',17:'Medium',25:'Large'},updatemode='drag')],className='graph-slider'),
+          html.Div([html.Label('Node size',className='field-label'),
+            dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
+              marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
+        ],className='graph-appearance-controls')],className='graph-settings-toggle'),
       cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
-      html.Div(className='graph-footer',children=[html.Span(id='graph-caption'),html.Span('Scroll to zoom · Drag canvas to pan · Double-click tab to reset view')]),
-      html.Div([
-       html.Div('Network display',className='network-display-heading'),
+      html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
+      html.Details([html.Summary('Display options'),
        html.Div([
         field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
         field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
         field('Max hops (radial / explore)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
        ],className='network-display-grid'),
-       html.P('Maximum hops limits the number of relationship steps shown from the target in radial mode, or from the first selected account in exploration mode. It does not limit attack-path analysis.',className='hop-explanation'),
        html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
       ],className='network-display-toolbar'),
-      card('Path summary',html.Div(id='analysis',className='path-cards'),cls='below-panel')
+      html.Details([html.Summary('Path summary'),html.Div(id='analysis',className='path-cards')],className='below-panel path-summary-toggle')
      ]),
      dcc.Tab(label='2 · Reachability matrix',value='matrix-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='tab-content',children=[html.H3('Which accounts can reach which privileged targets?'),html.P('Number = shortest hops · — = no route. Click a numbered cell to open its attack path.',className='hint'),
-       html.Div(id='matrix-selection-summary',className='selection-summary'),
+      html.Div(className='tab-content',children=[html.H3('Reachability matrix'),
+       html.P('Number = shortest hops · — = no route · Click a cell to open its path',className='matrix-key'),
+       html.Div(id='matrix-selection-summary',style={'display':'none'}),
        html.Div([
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
          html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
@@ -444,11 +439,11 @@ def serve_layout():
        html.Div(dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':False}),className='matrix-scroll')])
      ]),
      dcc.Tab(label='3 · Before / after simulation',value='simulation-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='tab-content',children=[html.H3('What changes when this relationship record is excluded?'),
+      html.Div(className='tab-content',children=[html.H3('Simulate permission removal'),
        html.Div([
          dcc.RadioItems(id='record-source',value='paths',inline=True,
-           options=[{'label':' On displayed routes','value':'paths'},
-                    {'label':' Find any record','value':'all'}],
+           options=[{'label':' On path','value':'paths'},
+                    {'label':' All records','value':'all'}],
            labelStyle={'marginRight':'20px'})],className='record-scope-control'),
        html.Div([dcc.Input(id='record-search',type='search',
          placeholder='Search name, permission or record number (e.g. 11686)',
@@ -458,8 +453,7 @@ def serve_layout():
          id='record-search-wrap',style={'display':'none'}),
        html.Div([html.Div([html.Label('Relationship record to test',className='field-label'),
          dcc.Dropdown(id='remove-edge',placeholder='Choose an individual permission record',clearable=True),
-         html.Small('Route records are not recommendations. You choose what to test.',
-                    className='record-choice-note')],
+         html.Small('Investigator-selected · not risk-ranked',className='record-choice-note')],
            style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
        html.Div([
