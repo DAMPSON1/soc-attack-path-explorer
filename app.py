@@ -610,6 +610,8 @@ def select_simulation_route(sources,target,removed):
               Output('simulation-impact','children'),
               Output('simulation-account-deltas','children'),
               Output('sim-route-panel','style'),
+              Output('simulation-key','style'),
+              Output('simulation-account-deltas','style'),
               Input('accounts','value'),Input('target','value'),
               Input('removed-store','data'),Input('sim-route','value'))
 def update_simulation_comparison(sources,target,removed,focus):
@@ -623,7 +625,7 @@ def update_simulation_comparison(sources,target,removed,focus):
                           xaxis=dict(visible=False),yaxis=dict(visible=False))
     results=path_delta(data,sources,target,removed)
     if not results:
-        return fig,html.P('Select an account and target.'),[],[],{'display':'none'}
+        return fig,html.P('Select an account and target.'),[],[],{'display':'none'},{'display':'none'},{'display':'none'}
     rows=[]
     for item in results:
         state=('Route interrupted' if item['interrupted'] else
@@ -634,26 +636,29 @@ def update_simulation_comparison(sources,target,removed,focus):
         rows.append(html.Tr([html.Td(short(item['source'])),
            html.Td(before),html.Td(after),html.Td(state)]))
     if removed is None:
-        metrics=[]
+        cards=[]
+        remaining=[]
+        before_count=0
+        after_count=0
     else:
         record=data['edges'][int(removed)]
         a,b=record['source'],record['target']
         remaining=[e for e in data['edges'] if e['record_id']!=int(removed)
                    and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
-        before=sum(x['before'] for x in results)
-        after=sum(x['after'] for x in results)
-        state=('Access interrupted' if before>0 and after==0 else
-               'Alternative access remains' if after>0 else 'Not reachable before')
-        user_ids,target_ids=active_ids()
-        overall=simulation_impact(data,user_ids,target_ids,removed)
-        metrics=[('RECORD REMOVED',record['relation'],'changed'),
-                 ('PATH RESULT',state,'good' if before>0 and after==0 else 'warning'),
-                 ('REACHABLE ACCOUNTS',f'{before} → {after}','good' if after<before else 'neutral')]
-    cards=[html.Div([html.Span(title,className='impact-kicker'),
-          html.Strong(value,className='impact-value')],
-          className='impact-card impact-'+tone) for title,value,tone in metrics]
+        before_count=sum(x['before'] for x in results)
+        after_count=sum(x['after'] for x in results)
+        outcome=('All selected paths interrupted' if before_count>0 and after_count==0 else
+                 'Connection remains' if remaining else
+                 'Alternative route remains' if after_count>0 else
+                 'No selected route before removal')
+        tone='good' if before_count>after_count else 'warning'
+        cards=[html.Div([
+            html.Span(outcome,className='simulation-verdict-title'),
+            html.Span(f"{record['relation']} · #{record['record_id']} · Reachable accounts {before_count} → {after_count}",
+                      className='simulation-verdict-detail')
+          ],className='simulation-verdict impact-'+tone)]
     changes=[]
-    for item in (results if removed is not None else []):
+    for item in (results if removed is not None and len(results)>1 else []):
         was='●' if item['before'] else '○'
         now='●' if item['after'] else '○'
         outcome=('Lost route' if item['interrupted'] else
@@ -670,7 +675,9 @@ def update_simulation_comparison(sources,target,removed,focus):
     details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),
                 html.Th('After'),html.Th('Result')])),html.Tbody(rows)],className='comparison-table'),
              html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
-    return fig,details,cards,changes,({'display':'block'} if removed is not None else {'display':'none'})
+    shown=removed is not None
+    has_routes=any(x['after'] for x in results)
+    return fig,details,cards,changes,({'display':'block'} if shown and has_routes else {'display':'none'}),({'display':'flex'} if shown else {'display':'none'}),({'display':'grid'} if shown and len(results)>1 else {'display':'none'})
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
