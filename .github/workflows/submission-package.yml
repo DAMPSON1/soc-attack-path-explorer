@@ -47,7 +47,7 @@ jobs:
           mkdir -p submission/SOC_Attack_Path_Explorer
           while IFS= read -r -d '' item; do
             case "$item" in
-              .github/*|.gitignore|*.pyc|*.pyo) continue;;
+              .github/*|.gitignore|*.pyc|*.pyo|READ_FIRST_*|READ_TEST_FEEDBACK_EDITION.md|TEST_RESULTS_IMPORT_EDITION.txt|TASK_EVALUATION_TEMPLATE.csv) continue;;
             esac
             mkdir -p "submission/SOC_Attack_Path_Explorer/$(dirname "$item")"
             cp "$item" "submission/SOC_Attack_Path_Explorer/$item"
