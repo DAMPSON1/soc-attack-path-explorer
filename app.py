@@ -419,14 +419,13 @@ def serve_layout():
             dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
+      html.Div('Hover a connection to see all bundled permission records · +N = extra relationship types',
+               className='network-hover-hint'),
       html.Div([
         cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':95},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
         html.Div(id='edge-hover-card',className='edge-hover-card',style={'display':'none'})
       ],className='network-interactive-area'),
-      html.Div(className='graph-footer',children=[
-        html.Span(id='graph-caption'),
-        html.Span(' +N = additional permission types · hover a line for records',
-                  className='graph-edge-hint')]),
+      html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
       html.Details([html.Summary('Display options'),
        html.Div([
         field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
@@ -471,6 +470,8 @@ def serve_layout():
          html.Span([html.Span(className='legend-line removed'),' Removed connection']),
          html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
        ],className='simulation-legend',id='simulation-key'),
+       html.Div('Hover the amber dotted or red dashed connection for removed and remaining permissions.',
+                className='simulation-hover-hint'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
