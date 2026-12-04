@@ -14,6 +14,18 @@ The program visualizes **why** selected accounts have modeled permission paths t
 5. Use the bundled *synthetic* sample dataset (loaded automatically), or open **Data Source** in the app to upload a compatible JSON/BloodHound ZIP. For a small alternate example, import `import_examples/generic_company_demo.json`.
 6. Stop the program with **Ctrl+C** in the console.
 
+## Run on macOS or Linux
+From an extracted project folder with Python 3.13 and `pip` installed:
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Open **http://127.0.0.1:8050**; press Ctrl+C to exit. Run `python alternatives.py` in the same environment if you need to regenerate the alternative HTMLs.
+
 ## Run the evaluated alternatives (Windows)
 With the app's Python environment installed, double-click **GENERATE_ALTERNATIVES_WINDOWS.bat**, then open:
 - `alternative_outputs/parallel_coordinates.html`
