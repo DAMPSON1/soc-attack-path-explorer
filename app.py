@@ -8,7 +8,7 @@ import networkx as nx
 import plotly.graph_objects as go
 from data_engine import load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
 from visual_modes import containment_graph, hierarchy, target_radius, explore
-from simulation_views import comparison_figure, path_delta
+from simulation_views import comparison_figure, path_delta, permission_impact_summary
 from investigation_options import simulation_record_options
 from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
@@ -473,7 +473,8 @@ def serve_layout():
        ],className='simulation-legend',id='simulation-key'),
        html.Div('ⓘ  Hover or click the dotted / dashed connection for permission changes and remaining exposure.',
                 className='simulation-hover-hint'),
-       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
+       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'500px'}),
+       html.Div(id='simulation-click-evidence',className='simulation-click-evidence',style={'display':'none'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
        html.Div([
@@ -952,6 +953,34 @@ def edge_evidence_card(edge):
     ],className='edge-hover-record') for relation,ids in grouped.items()]
     return [html.B('Bundled permission records',className='edge-hover-heading'),
             html.Div(lines,className='edge-hover-list')]
+
+def changed_connection_evidence(data,removed):
+    """Permission evidence for the two objects touched by a simulated record exclusion."""
+    if removed is None:return []
+    record=data['edges'][int(removed)]
+    a,b=record['source'],record['target']
+    remaining=[r for r in data['edges']
+               if r['source']==a and r['target']==b and r['record_id']!=record['record_id']
+               and r['relation'] in TRAVERSABLE]
+    names=lambda n: data['objects'].get(n,{}).get('name',n)
+    return [
+        html.B(f"{names(a)} → {names(b)}"),
+        html.Div(f"Excluded: {record['relation']} · #{record['record_id']}"),
+        html.Div('Remaining: '+(', '.join(f"{r['relation']} #{r['record_id']}" for r in remaining)
+                     if remaining else 'No supporting records on this connection')),
+        html.Div(permission_impact_summary(record,remaining),className='evidence-impact-note')
+    ]
+
+@app.callback(Output('simulation-click-evidence','children'),
+              Output('simulation-click-evidence','style'),
+              Input('simulation-compare','clickData'),Input('removed-store','data'))
+def click_changed_connection(click_data,removed):
+    if removed is None or not click_data or not click_data.get('points'):
+        return [],{'display':'none'}
+    point=click_data['points'][0]
+    if point.get('customdata')!='changed':
+        return [],{'display':'none'}
+    return changed_connection_evidence(active_data(),removed),{'display':'block'}
 
 @app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
               Input('network','mouseoverEdgeData'),Input('network','tapEdgeData'),
