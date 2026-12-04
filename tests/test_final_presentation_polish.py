@@ -61,7 +61,8 @@ class FinalPresentationChecks(unittest.TestCase):
         record_id=options[0]['value']
         fig=comparison_figure(self.data,selected,self.target,record_id)
         annotations=[str(a.text) for a in fig.layout.annotations]
-        self.assertTrue(any('Hover / click:' in a for a in annotations))
+        self.assertFalse(any('Hover / click:' in a for a in annotations),
+                         'A callout over the changed nodes obscures the evidence')
         change_traces=[t for t in fig.data if t.customdata is not None
                        and 'changed' in t.customdata]
         self.assertTrue(change_traces)
@@ -74,12 +75,30 @@ class FinalPresentationChecks(unittest.TestCase):
         _,reset=app.click_changed_connection(click,None)
         self.assertEqual(reset['display'],'none')
 
+    def test_alternative_graph_views_are_readable_and_bounded(self):
+        from visual_modes import explore, target_radius
+        for label,view in [
+            ('Exploration',explore(self.data,self.source,'ALL',2)),
+            ('Target-centered',target_radius(self.data,self.target,'ALL',2))]:
+            with self.subTest(view=label):
+                elements,caption=view
+                nodes=[e for e in elements if 'source' not in e['data']]
+                edges=[e for e in elements if 'source' in e['data']]
+                self.assertLessEqual(len(nodes),48)
+                self.assertLessEqual(len(edges),70)
+                self.assertLessEqual(sum(bool(e['data'].get('label')) for e in nodes),13)
+                self.assertIn('sampled objects',caption)
+                self.assertIn('hover',caption.lower())
+                self.assertTrue(edges)
+                for e in edges:
+                    self.assertEqual(e['data'].get('label'),'')
+
     def test_visible_instructions_and_theme(self):
         source=(ROOT/'app.py').read_text(encoding='utf8')
         css=(ROOT/'assets/zz_account_polish.css').read_text(encoding='utf8')
         self.assertIn('ⓘ  Hover or click a connection',source)
-        self.assertIn('ⓘ  Hover or click the dotted / dashed connection',source)
-        self.assertIn('warm stone / field sage / copper',css)
+        self.assertIn('ⓘ  Hover over the amber dotted line',source)
+        self.assertIn('graphite, cool porcelain, deep evergreen',css)
         self.assertIn('.simulation-hover-hint',css)
         self.assertIn('.simulation-click-evidence',css)
 
