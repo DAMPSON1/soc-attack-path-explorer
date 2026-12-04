@@ -161,6 +161,8 @@ def layout_elements(paths, sources, target, mode, removed=None):
  for stage, members in groups.items():
   for j,node in enumerate(members):
    coords[node]={'x':70+stage*760/stages,'y':height*(j+1)/(len(members)+1)}
+ # Distinguish equal short names across domains without truncating routine labels.
+ visible_names=collections.Counter(name(n).split('@')[0].upper() for n in active)
  elems=[]
  for id in sorted(active):
   ob=DATA['objects'][id]; typ=ob['type']; shared=counts[id]>=2 and id not in sources and id!=target
@@ -169,7 +171,7 @@ def layout_elements(paths, sources, target, mode, removed=None):
   if id==target: classes.append('target')
   if shared: classes.append('shared')
   if id not in depths and id not in sources:classes.append('isolated')
-  elems.append({'data':{'id':id,'label':short(id),'full':name(id),'kind':typ,'domain':ob['domain'],'description':ob['description'],'shared':counts[id]},'position':coords[id],'classes':' '.join(classes)})
+  elems.append({'data':{'id':id,'label':(name(id).split('@')[0][:38]+('…' if len(name(id).split('@')[0])>38 else '')+('\n'+ob['domain'] if visible_names[name(id).split('@')[0].upper()]>1 and ob.get('domain') else '')),'full':name(id),'kind':typ,'domain':ob['domain'],'description':ob['description'],'shared':counts[id]},'position':coords[id],'classes':' '.join(classes)})
  records_by_pair=collections.defaultdict(list)
  for e in DATA['edges']:
   a,b=e['source'],e['target']
@@ -191,12 +193,12 @@ def layout_elements(paths, sources, target, mode, removed=None):
  return elems,counts
 
 STYLE=[
- {'selector':'node','style':{'label':'data(label)','background-color':'#718096','width':49,'height':49,'font-size':17,'font-weight':600,'color':'#263449','text-valign':'bottom','text-margin-y':12,'text-background-color':'#ffffff','text-background-opacity':.92,'text-background-padding':'4px','text-wrap':'ellipsis','text-max-width':'190px','border-width':3,'border-color':'#fff','overlay-padding':7}},
+ {'selector':'node','style':{'label':'data(label)','background-color':'#718096','width':49,'height':49,'font-size':11,'font-weight':600,'color':'#263449','text-valign':'bottom','text-margin-y':11,'text-background-color':'#ffffff','text-background-opacity':.93,'text-background-padding':'3px','text-wrap':'wrap','text-max-width':'138px','border-width':3,'border-color':'#fff','overlay-padding':7}},
  {'selector':'node[kind="User"]','style':{'background-color':'#397dcc'}},
  {'selector':'node[kind="Group"]','style':{'background-color':'#885bbf'}},
  {'selector':'node[kind="Computer"]','style':{'background-color':'#168e89'}},
  {'selector':'.source','style':{'border-color':'#1d4ed8','border-width':4,'width':50,'height':50}},
- {'selector':'.target','style':{'background-color':'#e45c59','border-color':'#b91c1c','width':63,'height':63,'font-size':16}},
+ {'selector':'.target','style':{'background-color':'#e45c59','border-color':'#b91c1c','width':63,'height':63,'font-size':11}},
  {'selector':'.shared','style':{'border-color':'#fbbf24','border-width':7,'width':57,'height':57}},
  {'selector':'node[kind="Domain"]','style':{'shape':'round-rectangle','background-color':'#e59b33','width':70,'height':44}},
  {'selector':'node[kind="Ou"]','style':{'shape':'round-rectangle','background-color':'#14b8a6','width':60,'height':37}},
@@ -417,11 +419,13 @@ def serve_layout():
             dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
-      cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':80},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
-      html.Div(className='graph-footer',children=[
-        html.Span(id='graph-caption'),
-        html.Span(' +N = additional permission types · hover a line for records',
-                  className='graph-edge-hint')]),
+      html.Div('Hover a connection to see all bundled permission records · +N = extra relationship types',
+               className='network-hover-hint'),
+      html.Div([
+        cyto.Cytoscape(id='network',elements=[],layout={'name':'preset','fit':True,'padding':95},stylesheet=STYLE,style={'width':'100%','height':'560px'},responsive=True,minZoom=.25,maxZoom=2.5,wheelSensitivity=.18),
+        html.Div(id='edge-hover-card',className='edge-hover-card',style={'display':'none'})
+      ],className='network-interactive-area'),
+      html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
       html.Details([html.Summary('Display options'),
        html.Div([
         field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
@@ -466,6 +470,8 @@ def serve_layout():
          html.Span([html.Span(className='legend-line removed'),' Removed connection']),
          html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
        ],className='simulation-legend',id='simulation-key'),
+       html.Div('Hover the amber dotted or red dashed connection for removed and remaining permissions.',
+                className='simulation-hover-hint'),
        dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'550px'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
@@ -928,6 +934,24 @@ def highlight_neighbors(focus,elements,label_size,node_size):
                    if eid in neighbors else {'opacity':.10,'text-opacity':.04})
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
     return styles+extras
+
+@app.callback(Output('edge-hover-card','children'),Output('edge-hover-card','style'),
+              Input('network','mouseoverEdgeData'),Input('network','mouseoverNodeData'))
+def edge_hover_card(edge,node):
+    if ctx.triggered_id!='network.mouseoverEdgeData' or not edge or 'relation' not in edge:
+        return [],{'display':'none'}
+    records=edge.get('record_details') or [{'relation':r,'record_id':None}
+                                            for r in edge.get('relations',[])]
+    # Group parallel records by permission type; preserve every individual ID.
+    grouped=collections.defaultdict(list)
+    for item in records:
+        grouped[str(item['relation'])].append(item.get('record_id'))
+    lines=[html.Div(
+        relation+(' · '+', '.join(f"#{rid}" for rid in ids if rid is not None)
+                  if any(rid is not None for rid in ids) else ''),
+        className='edge-hover-record') for relation,ids in grouped.items()]
+    return [html.B('Connection records',className='edge-hover-heading'),
+            html.Div(lines,className='edge-hover-list')],{'display':'block'}
 
 @app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
 def details(node,edge,tap,tap_edge):

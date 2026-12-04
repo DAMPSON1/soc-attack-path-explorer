@@ -139,6 +139,13 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     for level,members in groups.items():
         for row,node in enumerate(sorted(members,key=lambda x:data['objects'].get(x,{}).get('name',x))):
             pos[node]=(level/cols,1-(row+1)/(len(members)+1))
+    changed_nodes=set()
+    if removed is not None:
+        try:
+            changed_record=data['edges'][int(removed)]
+            changed_nodes={changed_record['source'],changed_record['target']}
+        except (ValueError,TypeError,IndexError,KeyError):
+            pass
     fig=make_subplots(rows=1,cols=2,subplot_titles=('BEFORE · original graph','AFTER · simulated graph' if removed is not None else 'AFTER · no change selected'),horizontal_spacing=.11)
     for panel,edges,paths in [(1,edges0,paths0),(2,edges1,paths1)]:
         for a,b in sorted(edges):
@@ -164,12 +171,14 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
         visible={n for p in paths for n in p}
         for n in sorted(union,key=lambda x:(depth.get(x,0),x)):
             x,y=pos[n];ob=data['objects'].get(n,{})
-            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:15] if n in sources or n==target else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
+            xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:22]
+                            if n in sources or n==target or (panel==2 and n in changed_nodes)
+                            else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
             colors.append('#d0803d' if n==target else '#438bb4' if n in sources else '#4b998b' if n in visible else '#cdd6dc')
         fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
                                  marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
                                  hovertext=hover,hovertemplate='%{hovertext}<extra></extra>',
-                                 textfont=dict(size=11,color='#182d40'),showlegend=False),row=1,col=panel)
+                                 textfont=dict(size=10,color='#182d40'),showlegend=False),row=1,col=panel)
     # Mark the selected relationship record even when an alternative path keeps
     # reachability unchanged. A record removal is not always a graph-edge deletion.
     if removed is not None:

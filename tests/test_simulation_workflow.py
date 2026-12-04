@@ -107,6 +107,17 @@ class SimulationWorkflowTests(unittest.TestCase):
         for trace in label_traces:
             self.assertLessEqual(sum(bool(t) for t in trace.text),len(self.sources)+1)
 
+    def test_simulation_labels_changed_endpoints_only_in_after_panel(self):
+        choices=dashboard.record_choices('paths','',self.sources,self.target,'ALL',None)
+        self.assertTrue(choices)
+        record=self.data['edges'][choices[0]['value']]
+        fig=comparison_figure(self.data,self.sources,self.target,record['record_id'])
+        traces=[t for t in fig.data if t.mode=='markers+text' and t.text is not None
+                and len(t.text)>1]
+        self.assertEqual(len(traces),2)
+        self.assertLessEqual(sum(bool(x) for x in traces[0].text),len(self.sources)+1)
+        self.assertLessEqual(sum(bool(x) for x in traces[1].text),len(self.sources)+3)
+
     def test_duplicate_names_get_domain_subtitles(self):
         # The live dataset includes short names that occur in multiple domains.
         rows=dashboard.scoped_accounts('ALL')

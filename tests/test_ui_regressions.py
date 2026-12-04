@@ -35,6 +35,22 @@ class ReviewFixes(unittest.TestCase):
   source_code=(ROOT/'app.py').read_text()
   self.assertIn("d.get('record_details')",source_code)
 
+ def test_network_node_labels_are_readable_without_hidden_short_names(self):
+  from app import layout_elements
+  target=self.targets[0][0]
+  source=next(u for u,_ in self.users if __import__('networkx').has_path(self.data['graph'],u,target))
+  elements,_=layout_elements(analyze(self.data,[source],target),[source],target,'preset')
+  for e in elements:
+   d=e['data']
+   if 'source' in d:continue
+   short_name=d['full'].split('@')[0]
+   if len(short_name)<=38:
+    self.assertTrue(d['label'].startswith(short_name))
+  source_text=(ROOT/'app.py').read_text()
+  self.assertIn("'text-wrap':'wrap'",source_text)
+  self.assertIn("id='edge-hover-card'",source_text)
+  self.assertIn("def edge_hover_card(",source_text)
+
  def test_duplicate_records_not_conflated(self):
   grouped={}
   for e in self.data['edges']:

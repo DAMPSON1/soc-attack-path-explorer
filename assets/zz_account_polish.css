@@ -217,3 +217,18 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 /* Only one concise hint: the +N label counts other permission types. */
 .graph-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
 .graph-edge-hint{font-size:11px;color:#6f8091;font-weight:500;line-height:1.35}
+
+/* Relationship evidence is shown on demand rather than permanently on the graph. */
+.network-interactive-area{position:relative;min-width:0}
+.network-hover-hint,.simulation-hover-hint{font-size:11px;color:#667b90;margin:4px 10px 3px;line-height:1.4}
+.simulation-hover-hint{margin:4px 0 0}
+.edge-hover-card{position:absolute;top:12px;right:14px;z-index:8;
+  background:#fff;border:1px solid #d6e3ed;border-left:3px solid #b9873e;
+  box-shadow:0 5px 18px rgba(25,51,74,.10);border-radius:9px;
+  width:max-content;max-width:min(290px,65%);padding:9px 12px;
+  pointer-events:auto;line-height:1.45}
+.edge-hover-heading{font-size:12px;color:#1f3952;display:block;margin-bottom:4px}
+.edge-hover-list{font-size:11px;color:#3b566d;max-height:210px;overflow:auto}
+.edge-hover-record{padding:2px 0;white-space:normal;overflow-wrap:anywhere}
+.edge-hover-more{font-size:10px;color:#718398;padding-top:3px}
+@media(max-width:660px){.edge-hover-card{right:5px;top:5px;max-width:54%;padding:7px 9px}}
