@@ -51,7 +51,7 @@ class FinalPresentationChecks(unittest.TestCase):
         cell=fig.data[0]
         self.assertIn('hop',cell.text[0][0])
         self.assertIn('Shortest path',cell.hovertemplate)
-        self.assertIn('hop',cell.texttemplate)
+        self.assertEqual(cell.texttemplate,'%{text}')
         self.assertLessEqual(fig.layout.height,680)
 
     def test_simulation_annotation_and_click_access(self):
