@@ -145,7 +145,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
             x0,y0=pos[a];x1,y1=pos[b]
             emphasized=(panel==2 and (a,b) in focused_edges)
             muted=(panel==2 and bool(focused_edges) and not emphasized)
-            color='#3b7266' if emphasized else '#d5d6d0' if muted else '#7fa296'
+            color='#2b70b5' if emphasized else '#d3dce5' if muted else '#85a8a2'
             width=4.8 if emphasized else 1.5 if muted else 2.6
             records=[r for r in data['edges']
                      if r['source']==a and r['target']==b
@@ -166,7 +166,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
             x,y=pos[n];ob=data['objects'].get(n,{})
             xs.append(x);ys.append(y);labels.append((ob.get('name',n).split('@')[0])[:20]
                             if n in sources or n==target else '');hover.append(ob.get('name',n));sizes.append(29 if n==target else 23)
-            colors.append('#b85d48' if n==target else '#537b91' if n in sources else '#739a84' if n in visible else '#d3d9d3')
+            colors.append('#d0803d' if n==target else '#438bb4' if n in sources else '#4b998b' if n in visible else '#cdd6dc')
         fig.add_trace(go.Scatter(x=xs,y=ys,mode='markers+text',text=labels,textposition='bottom center',
                                  marker=dict(color=colors,size=sizes,line=dict(color='white',width=1.5)),
                                  hovertext=hover,hovertemplate='%{hovertext}<extra></extra>',
@@ -186,7 +186,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 midx=(xa+xb)/2;midy=(ya+yb)/2
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[xa,xb],y=[ya,yb],mode='lines',
-                        line=dict(color='#b85743',width=4,dash='dash'),
+                        line=dict(color='#cb5353',width=4,dash='dash'),
                         customdata=['changed','changed'],
                         hovertemplate=(
                             f"<b>Connection removed</b><br>{record['relation']} "
@@ -235,7 +235,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                 # Lines and a small change marker carry the result; evidence lives on hover.
                 if not still_present:
                     fig.add_trace(go.Scatter(x=[midx],y=[midy],mode='markers',
-                        marker=dict(size=16,color='#b85743',symbol='x'),
+                        marker=dict(size=16,color='#cb5353',symbol='x'),
                         customdata=['changed'],
                         hovertemplate=(f"<b>Connection removed</b><br>{record['relation']} "
                                        f"#{record['record_id']} excluded<extra></extra>"),
@@ -247,6 +247,6 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     fig.update_xaxes(visible=False,range=[-.065,1.065],fixedrange=True)
     fig.update_yaxes(visible=False,range=[-.10,1.10],fixedrange=True)
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-                      margin=dict(l=14,r=14,t=50,b=10),height=425,font=dict(family='Arial',color='#273a36',size=12),
+                      margin=dict(l=14,r=14,t=50,b=10),height=425,font=dict(family='Arial',color='#16283b',size=12),
                       hovermode='closest',dragmode=False)
     return fig
