@@ -455,7 +455,7 @@ def serve_layout():
          dcc.Dropdown(id='remove-edge',placeholder='Choose an individual permission record',clearable=True),
          html.Small('Investigator-selected · not risk-ranked',className='record-choice-note')],
            style={'flex':'1','minWidth':'260px'}),
-          html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn'),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
+          html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn',disabled=True),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
        html.Div([
          html.Span([html.Span(className='legend-line remaining'),' Selected surviving route']),
          html.Span([html.Span(className='legend-line context-line'),' Other displayed connections']),
@@ -647,10 +647,21 @@ def update_simulation_comparison(sources,target,removed,focus):
                    and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
         before_count=sum(x['before'] for x in results)
         after_count=sum(x['after'] for x in results)
-        outcome=('All selected paths interrupted' if before_count>0 and after_count==0 else
-                 'Connection remains' if remaining else
-                 'Alternative route remains' if after_count>0 else
-                 'No selected route before removal')
+        before_routes=analyze(data,sources,target,None,max_paths=3) if target else {}
+        after_routes=analyze(data,sources,target,removed,max_paths=3) if target else {}
+        changed_routes=before_routes!=after_routes
+        if before_count>0 and after_count==0:
+            outcome='Access interrupted'
+        elif after_count<before_count:
+            outcome='Some access interrupted'
+        elif remaining:
+            outcome='Connection still supported'
+        elif changed_routes:
+            outcome='Alternative route remains'
+        elif before_count>0:
+            outcome='Selected paths unchanged'
+        else:
+            outcome='No selected route to target'
         tone='good' if before_count>after_count else 'warning'
         cards=[html.Div([
             html.Span(outcome,className='simulation-verdict-title'),
@@ -722,6 +733,11 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed)
                 return dash.no_update,dash.no_update,dash.no_update
             return [uid],tid,'network-view'
     return dash.no_update,dash.no_update,dash.no_update
+
+@app.callback(Output('remove','disabled'),Input('remove-edge','value'))
+def simulation_button_disabled(record_id):
+    return record_id is None
+
 
 @app.callback(Output('removed-store','data'),Input('remove','n_clicks'),Input('reset','n_clicks'),
  Input('accounts','value'),Input('target','value'),State('remove-edge','value'),prevent_initial_call=True)
