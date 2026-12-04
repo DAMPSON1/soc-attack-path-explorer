@@ -947,6 +947,12 @@ def _check_simulation_at_startup():
     output=update_simulation_comparison(sources,target,record_id,None)
     if len(output)!=7 or not output[2] or output[5].get('display')!='flex':
         raise RuntimeError('Simulation QA: simulated comparison did not render its outcome')
+    verdict=output[2][0]
+    comparison=next((item for item in verdict.children
+                     if getattr(item,'className','')=='exposure-comparison'),None)
+    if comparison is None or len(comparison.children)!=2:
+        raise RuntimeError('Simulation QA: permission and reachability measures are missing')
+
     baseline=update_simulation_comparison(sources,target,None,None)
     if baseline[2] or baseline[5].get('display')!='none':
         raise RuntimeError('Simulation QA: restore did not clear the simulated outcome')
