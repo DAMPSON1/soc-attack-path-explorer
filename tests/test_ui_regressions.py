@@ -21,6 +21,20 @@ class ReviewFixes(unittest.TestCase):
   valid_pairs={(a,b) for paths in baseline.values() for p in paths for a,b in zip(p,p[1:])}
   self.assertTrue(all((self.data['edges'][e['value']]['source'], self.data['edges'][e['value']]['target']) in valid_pairs for e in choices))
 
+ def test_hover_details_include_all_bundle_record_ids(self):
+  from app import layout_elements, details
+  target=self.targets[0][0]
+  source=next(u for u,_ in self.users if __import__('networkx').has_path(self.data['graph'],u,target))
+  paths=analyze(self.data,[source],target)
+  elements,_=layout_elements(paths,[source],target,'preset')
+  links=[e['data'] for e in elements if 'source' in e['data']]
+  self.assertTrue(links)
+  for edge in links:
+   self.assertEqual(len(edge['record_details']),edge['record_count'])
+   self.assertEqual([r['record_id'] for r in edge['record_details']],edge['record_ids'])
+  rendered=details(None,links[0],None,None)
+  self.assertTrue(rendered)
+
  def test_duplicate_records_not_conflated(self):
   grouped={}
   for e in self.data['edges']:
