@@ -471,9 +471,9 @@ def serve_layout():
          html.Span([html.Span(className='legend-line removed'),' Removed connection']),
          html.Span([html.Span(className='legend-line supported'),' Record removed; connection remains'])
        ],className='simulation-legend',id='simulation-key'),
-       html.Div('ⓘ  Hover or click the dotted / dashed connection for permission changes and remaining exposure.',
+       html.Div('ⓘ  Hover over the amber dotted line to see remaining permissions.',
                 className='simulation-hover-hint'),
-       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'500px'}),
+       dcc.Graph(id='simulation-compare',config={'displayModeBar':False,'responsive':True},style={'height':'425px'}),
        html.Div(id='simulation-click-evidence',className='simulation-click-evidence',style={'display':'none'}),
        html.Div(id='simulation-impact',className='impact-strip'),
        html.Div(id='simulation-account-deltas',className='account-delta-grid'),
