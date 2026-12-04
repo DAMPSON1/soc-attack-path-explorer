@@ -668,25 +668,24 @@ def update_simulation_comparison(sources,target,removed,focus):
         if len(remaining)>4:
             remaining_summary+=f" · +{len(remaining)-4} more"
         original_records=len(remaining)+1
-        record_delta=html.Div([
-            html.Span('RELATIONSHIP RECORDS',className='exposure-kicker'),
-            html.Strong(f'{original_records} → {len(remaining)}',className='exposure-number'),
-            html.Span(f'{record["relation"]} #{record["record_id"]} excluded',
-                      className='exposure-caption')
-        ],className='exposure-measure')
-        path_delta_card=html.Div([
-            html.Span('SELECTED ACCOUNTS REACHING TARGET',className='exposure-kicker'),
-            html.Strong(f'{before_count} → {after_count}',className='exposure-number'),
-            html.Span('Reachability reduced' if after_count<before_count else
-                      'Reachability unchanged',className='exposure-caption')
-        ],className='exposure-measure')
+        capability_note=('Broad control remains' if any(e['relation']=='GenericAll' for e in remaining)
+            else 'Same permission remains' if any(e['relation']==record['relation'] for e in remaining)
+            else 'Powerful rights remain' if any(e['relation'] in {
+                'WriteDacl','WriteOwner','Owns','AddMember','ForceChangePassword',
+                'AllExtendedRights','DCSync','GetChangesAll','AllowedToAct',
+                'AddKeyCredentialLink','AdminTo'} for e in remaining)
+            else 'Other access remains' if remaining else 'Connection removed')
+        reachability_note=('Target access reduced' if after_count<before_count
+                           else 'Target still reachable' if after_count else 'Target unreachable')
         cards=[html.Div([
+            html.Span('●',className='verdict-symbol'),
             html.Span(outcome,className='simulation-verdict-title'),
-            html.Div([record_delta,path_delta_card],className='exposure-comparison'),
-            html.Span('Remaining: '+remaining_summary,className='simulation-verdict-remaining') if remaining else None,
-            html.Span('A permission record was excluded; real-world risk reduction is not verified.',
-                      className='simulation-verdict-note')
-          ],className='simulation-verdict impact-'+tone)]
+            html.Span('◆ '+capability_note if remaining else '✕ Connection removed',
+                      className='verdict-capability'),
+            html.Span(f'{before_count} → {after_count} · {reachability_note}',
+                      className='verdict-reachability')
+          ],className='simulation-verdict visual-verdict impact-'+tone)]
+
     changes=[]
     for item in (results if removed is not None and len(results)>1 else []):
         was='●' if item['before'] else '○'
@@ -948,10 +947,10 @@ def _check_simulation_at_startup():
     if len(output)!=7 or not output[2] or output[5].get('display')!='flex':
         raise RuntimeError('Simulation QA: simulated comparison did not render its outcome')
     verdict=output[2][0]
-    comparison=next((item for item in verdict.children
-                     if getattr(item,'className','')=='exposure-comparison'),None)
-    if comparison is None or len(comparison.children)!=2:
-        raise RuntimeError('Simulation QA: permission and reachability measures are missing')
+    if not any(getattr(item,'className','')=='verdict-capability' for item in verdict.children):
+        raise RuntimeError('Simulation QA: residual permission indicator is missing')
+    if not any(getattr(item,'className','')=='verdict-reachability' for item in verdict.children):
+        raise RuntimeError('Simulation QA: target reachability indicator is missing')
 
     baseline=update_simulation_comparison(sources,target,None,None)
     if baseline[2] or baseline[5].get('display')!='none':
