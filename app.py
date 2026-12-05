@@ -804,21 +804,22 @@ def record_choices(mode,query,sources,target,domain,chosen):
     if mode!='all':
         baseline=analyze(data,(sources or [])[:5],target,None) if target else {}
         return simulation_record_options(data,baseline,short,max_records=220)
-    term=(query or '').strip().casefold()
+    term=(query or '').strip().casefold().lstrip('#')
     if not term:
+        samples=[e for e in data['edges'] if e['relation'] in TRAVERSABLE][:30]
         if chosen is not None and 0<=int(chosen)<len(data['edges']):
-            e=data['edges'][int(chosen)]
-            return [{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
-                     'value':e['record_id']}]
-        return []
+            existing=data['edges'][int(chosen)]
+            if existing not in samples:samples.insert(0,existing)
+        return [{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
+                 'value':e['record_id']} for e in samples]
     result=[]
     tokens=term.split()
     for e in data['edges']:
         if e['relation'] not in TRAVERSABLE:continue
         source=short(e['source'])
         dest=short(e['target'])
-        searchable=f"{source} {dest} {e['relation']} {e['record_id']}".casefold()
-        if all(t in searchable for t in tokens):
+        searchable=f"{name(e['source'])} {name(e['target'])} {e['relation']} record #{e['record_id']}".casefold()
+        if all(t in searchable for t in tokens) or term.replace(' ','') in searchable.replace(' ',''):
             result.append({'label':f"{source} → {dest} · {e['relation']} · record #{e['record_id']}",
                            'value':e['record_id']})
             if len(result)>=100:break
@@ -901,10 +902,22 @@ def remember_node_focus(tapped,clear,elements):
     if ctx.triggered_id=='clear-highlight' or 'network.elements' in ctx.triggered_prop_ids:return None
     return tapped.get('id') if tapped else None
 
+@app.callback(Output('permission-definition','children'),Input('permission-select','value'))
+def permission_definition(permission):
+    if not permission:
+        return html.P('Choose a permission to see an explanation and highlight matching links.',className='hint')
+    title,meaning,example,who=describe(permission)
+    return [html.H4(f'{permission} · {title}'),
+            html.Div([html.B('Meaning'),html.P(meaning)]),
+            html.Div([html.B('Example'),html.P(example)]),
+            html.Div([html.B('Typical authorized use'),html.P(who)]),
+            html.P('Examples vary by object type. Clear the selection to restore the graph.',className='hint')]
+
 @app.callback(Output('network','stylesheet'),
  Input('node-focus-store','data'),Input('network','elements'),
- Input('edge-label-size','value'),Input('node-size','value'))
-def highlight_neighbors(focus,elements,label_size,node_size):
+ Input('edge-label-size','value'),Input('node-size','value'),
+ Input('permission-select','value'))
+def highlight_neighbors(focus,elements,label_size,node_size,permission=None):
     import copy
     styles=copy.deepcopy(STYLE)
     node_size=int(node_size or 34)
@@ -927,7 +940,7 @@ def highlight_neighbors(focus,elements,label_size,node_size):
           'text-background-padding':max(2,round(label_size*.23)),
           'text-background-color':'#fff'}}
     ])
-    if not focus:return styles
+    if not focus and not permission:return styles
     neighbors={focus};adjacent_edges=set()
     for item in elements or []:
         d=item.get('data',{})
@@ -936,6 +949,7 @@ def highlight_neighbors(focus,elements,label_size,node_size):
     extras=[]
     for elem in elements or []:
         d=elem.get('data',{});eid=d.get('id')
+        if not focus:continue
         if 'source' in d:
             style=({'opacity':1,'line-color':'#d99022',
                     'target-arrow-color':'#d99022','width':5,'text-opacity':1}
@@ -944,6 +958,17 @@ def highlight_neighbors(focus,elements,label_size,node_size):
             style=({'opacity':1,'border-color':'#d99022','border-width':5}
                    if eid in neighbors else {'opacity':.10,'text-opacity':.04})
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
+    if permission:
+        for elem in elements or []:
+            d=elem.get('data',{})
+            if 'source' not in d:continue
+            relation_types=set(d.get('relations') or [d.get('relation')])
+            found=permission in relation_types
+            extra={'line-color':'#245cb1','target-arrow-color':'#245cb1',
+                   'width':5,'opacity':1,'text-opacity':1} if found else {
+                   'opacity':.17,'text-opacity':.10}
+            extras.append({'selector':'[id = "'+str(d.get('id','')).replace('"','')+'"]',
+                           'style':extra})
     return styles+extras
 
 def edge_evidence_card(edge):
