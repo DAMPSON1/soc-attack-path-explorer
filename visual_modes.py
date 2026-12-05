@@ -24,7 +24,7 @@ def containment_graph(zip_path, objects):
     return g
 
 
-def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(), label_all=False, labelled_nodes=None):
+def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(), label_all=False, labelled_nodes=None, edge_records=None):
     node_set=set(nodes); source_set=set(sources); shared=set(shared); elements=[]
     for ident in nodes:
         obj=objects.get(ident, {})
@@ -38,7 +38,13 @@ def make_elements(nodes, edge_info, objects, sources=(), target=None, shared=(),
         elements.append({'data':{'id':ident,'label':label,'full':obj.get('name',ident),'kind':kind,'domain':obj.get('domain',''),'description':obj.get('description',''),'shared':int(ident in shared)},'classes':' '.join(classes)})
     for i,(src,dst,relation) in enumerate(edge_info):
         if src in node_set and dst in node_set:
-            elements.append({'data':{'id':f'v5-edge-{i}','source':src,'target':dst,'relation':relation,'label':relation if label_all else '', 'evidence':'Loaded directory data'},'classes':'link'})
+            records=(edge_records or {}).get((src,dst),[])
+            relations=list(dict.fromkeys(e['relation'] for e in records)) or [relation]
+            elements.append({'data':{'id':f'v5-edge-{i}','source':src,'target':dst,
+                'relation':relation,'relations':relations,
+                'record_details':[{'relation':e['relation'],'record_id':e['record_id']} for e in records],
+                'record_count':len(records),'record_ids':[e['record_id'] for e in records],
+                'label':relation if label_all else '', 'evidence':'Loaded directory data'},'classes':'link'})
     return elements
 
 
@@ -58,12 +64,13 @@ def hierarchy(data, organizational, domain='ALL', max_nodes=85):
     return make_elements(selected,edges,objs),f'AD containment tree · {len(selected)} objects · {len(edges)} explicit containment links (limited to {max_nodes} objects)'
 
 
-def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48):
+def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48,allowed_nodes=None):
     graph=data['graph'];objs=data['objects']
     if not target or target not in graph:return [],'Choose a valid target'
     incoming=nx.single_source_shortest_path_length(graph.reverse(copy=False),target,cutoff=max_hops)
     nodes=sorted(incoming,key=lambda n:(incoming[n],objs.get(n,{}).get('name',n)))
     if domain!='ALL': nodes=[n for n in nodes if n==target or objs.get(n,{}).get('domain','').upper()==domain.upper()]
+    if allowed_nodes is not None:nodes=[n for n in nodes if n in allowed_nodes or n==target]
     nodes=nodes[:max_nodes];selected=set(nodes)
     edge_lookup={}
     for edge in data['edges']:
@@ -88,7 +95,11 @@ def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48):
     edges=edges[:max(70,len(required))]
     labelled={target}|{n for n in nodes if incoming[n]==1 and n!=target}
     if len(labelled)>13: labelled={target}|set(sorted(labelled-{target},key=lambda n:objs[n]['name'])[:12])
-    elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled)
+    record_map=defaultdict(list);pairs={(a,b) for a,b,_ in edges}
+    for record in data['edges']:
+        if (record['source'],record['target']) in pairs:
+            record_map[(record['source'],record['target'])].append(record)
+    elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled,edge_records=record_map)
     # Place the chosen target at the center, with the upstream objects in hop rings.
     rings=defaultdict(list)
     for ident in nodes:rings[incoming[ident]].append(ident)
@@ -136,4 +147,41 @@ def explore(data,focus,domain='ALL',max_hops=2,max_nodes=48):
     edges=edges[:max(70,len(required))]
     labelled={focus}|{n for n in nodes if distances[n]==1}
     if len(labelled)>13:labelled={focus}|set(sorted(labelled-{focus},key=lambda n:objs[n]['name'])[:12])
-    return make_elements(nodes,edges,objs,sources=[focus],labelled_nodes=labelled),f'Exploration · {len(nodes)} sampled objects · {len(edges)} displayed links · up to {max_hops} undirected steps (arrows show original direction) · hover for full identities'
+    selected_pairs={(a,b) for a,b,_ in edges}
+    records=defaultdict(list)
+    for e in data['edges']:
+        if (e['source'],e['target']) in selected_pairs:records[(e['source'],e['target'])].append(e)
+    return make_elements(nodes,edges,objs,sources=[focus],labelled_nodes=labelled,edge_records=records),f'Exploration · {len(nodes)} sampled objects · {len(edges)} displayed links · up to {max_hops} undirected steps (arrows show original direction) · hover for full identities'
+
+def explore_overview(data,domain='ALL',max_hops=2,max_nodes=48):
+    """Bounded overview of highly connected directory objects, not the entire graph."""
+    graph=data['graph'];objects=data['objects']
+    eligible={n for n in graph if domain=='ALL' or
+              objects.get(n,{}).get('domain','').upper()==(domain or '').upper()}
+    if not eligible:return [],'No objects in the chosen domain'
+    degree=lambda n:graph.in_degree(n)+graph.out_degree(n)
+    hubs=sorted(eligible,key=lambda n:(-degree(n),objects.get(n,{}).get('name',n)))[:6]
+    neighborhood=graph.to_undirected(as_view=True)
+    selected=list(hubs);seen=set(selected)
+    for hub in hubs:
+        for neighbor in sorted(neighborhood.neighbors(hub),key=lambda n:(-degree(n),objects.get(n,{}).get('name',n))):
+            if neighbor in eligible and neighbor not in seen:
+                selected.append(neighbor);seen.add(neighbor)
+            if len(selected)>=max_nodes:break
+        if len(selected)>=max_nodes:break
+    chosen=set(selected)
+    raw_pairs={}
+    for e in data['edges']:
+        a,b=e['source'],e['target']
+        if a in chosen and b in chosen and graph.has_edge(a,b):
+            raw_pairs.setdefault((a,b),e['relation'])
+    ranked=sorted(raw_pairs.items(),key=lambda item:(
+        0 if item[0][0] in hubs or item[0][1] in hubs else 1,
+        -degree(item[0][0])-degree(item[0][1]),str(item[0])))
+    edges=[(a,b,rel) for (a,b),rel in ranked[:70]]
+    records=defaultdict(list);chosen_pairs={(a,b) for a,b,_ in edges}
+    for e in data['edges']:
+        if (e['source'],e['target']) in chosen_pairs:records[(e['source'],e['target'])].append(e)
+    elements=make_elements(selected,edges,objects,sources=hubs[:1],labelled_nodes=set(hubs),edge_records=records)
+    return elements,(f'Overall connection sample · {len(selected)} of {len(eligible)} eligible objects · '
+                     f'{len(edges)} displayed links · based on highly connected objects · not a complete network')

@@ -224,10 +224,15 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         showlegend=False),row=1,col=2)
                     # Plotly's line hover has a narrow hit area. Add an explicit
                     # hover hotspot at the middle of the dotted connection.
+                    # Name the actual remaining permission beside the changed link.
+                    remaining_types=list(dict.fromkeys(r['relation'] for r in remaining_records))
+                    remaining_label=(remaining_types[0]+
+                        (' +'+str(len(remaining_types)-1) if len(remaining_types)>1 else '')+
+                        (' ×'+str(len(remaining_records)) if len(remaining_types)==1 and len(remaining_records)>1 else ''))
                     fig.add_trace(go.Scatter(x=[midx],y=[midy],
-                        mode='markers+text',text=['◆' if powerful else '•'],
+                        mode='markers+text',text=[remaining_label],
                         textposition='top center',
-                        textfont=dict(size=15 if powerful else 13,color=cue_color),
+                        textfont=dict(size=10,color='#805923'),
                         marker=dict(size=28,color=cue_color,opacity=.06),
                         customdata=['changed'],
                         hovertemplate=hover_detail+'<extra></extra>',

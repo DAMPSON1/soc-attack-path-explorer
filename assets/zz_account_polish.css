@@ -246,3 +246,16 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 }
 .simulation-click-evidence>div{margin-top:3px}
 .evidence-impact-note{font-weight:650;color:#4a647e}
+
+/* Permission explanations stay collapsed until an investigator requests them. */
+.permission-guide-panel{padding:12px 14px;margin-top:12px;border:1px solid #d9e4ef;
+  border-radius:14px;background:#fff}
+.permission-guide-panel>summary{cursor:pointer;font-weight:750;color:#214c74;font-size:13px;padding:4px 0}
+.permission-guide-panel .Select{margin:10px 0}
+.permission-definition{font-size:12px;line-height:1.48;color:#334d66;overflow-wrap:anywhere}
+.permission-definition h4{color:#1e4569;font-size:13px;margin:10px 0 8px}
+.permission-definition>div{padding:7px 0;border-bottom:1px solid #edf1f5}
+.permission-definition p{margin:3px 0}
+.network-display-grid .field:has(#graph-scope){min-width:245px}
+#graph-scope label{margin-right:9px;font-size:12px}
+#remove-edge .Select-placeholder{color:#58708b}
