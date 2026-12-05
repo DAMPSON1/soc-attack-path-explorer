@@ -57,8 +57,8 @@ class DataImportTests(unittest.TestCase):
             self.assertIn('UnknownDirectoryRight',catalog(data))
             self.assertEqual(entry('UnknownDirectoryRight',data)['status'],'needs_definition')
             self.assertTrue(any(e['relation']=='UnknownDirectoryRight' for e in data['edges']))
-            self.assertFalse(any(e['relation']=='UnknownDirectoryRight'
-                                 for _,_,e in data['graph'].edges(data=True)))
+            unknown=next(e for e in data['edges'] if e['relation']=='UnknownDirectoryRight')
+            self.assertFalse(data['graph'].has_edge(unknown['source'],unknown['target']))
         doc['relationships'][0]['type']='<script>alert(1)</script>'
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ImportValidationError,'Unsupported relation name'):
