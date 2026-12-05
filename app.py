@@ -7,8 +7,9 @@ import dash_cytoscape as cyto
 import networkx as nx
 import plotly.graph_objects as go
 from data_engine import load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
-from visual_modes import containment_graph, hierarchy, target_radius, explore
+from visual_modes import containment_graph, hierarchy, target_radius, explore, explore_overview
 from simulation_views import comparison_figure, path_delta, permission_impact_summary
+from permission_guide import PERMISSIONS, describe
 from investigation_options import simulation_record_options
 from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
@@ -431,6 +432,9 @@ def serve_layout():
        html.Div([
         field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
         field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
+        field('Graph scope (radial / explore)',dcc.RadioItems(id='graph-scope',value='focus',inline=True,
+            options=[{'label':' Selected focus','value':'focus'},
+                     {'label':' Overall sample','value':'overall'}])),
         field('Max hops (radial / explore)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
        ],className='network-display-grid'),
        html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
@@ -454,15 +458,11 @@ def serve_layout():
            options=[{'label':' On path','value':'paths'},
                     {'label':' All records','value':'all'}],
            labelStyle={'marginRight':'20px'})],className='record-scope-control'),
-       html.Div([dcc.Input(id='record-search',type='search',
-         placeholder='Search name, permission or record number (e.g. 11686)',
-         debounce=True,className='record-search-input'),
-         html.Span('Search all traversable records. Results are not ranked by risk.',
-                   className='record-search-hint')],
-         id='record-search-wrap',style={'display':'none'}),
        html.Div([html.Div([html.Label('Relationship record to test',className='field-label'),
-         dcc.Dropdown(id='remove-edge',placeholder='Choose an individual permission record',clearable=True),
-         html.Small('Investigator-selected · not risk-ranked',className='record-choice-note')],
+         dcc.Dropdown(id='remove-edge',placeholder='Type a record ID, permission or object name',
+                      searchable=True,clearable=True),
+         html.Small('Type directly in this box to search all records; choose one result.',
+                    className='record-choice-note')],
            style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn',disabled=True),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
        html.Div([
@@ -491,6 +491,10 @@ def serve_layout():
    ]),
    html.Aside(className='right',children=[
     card('Details on demand',html.Div(id='details',children='Hover over a circle or link for details.'),cls='panel details-panel'),
+    html.Details([html.Summary('Permission guide · search and highlight'),
+      dcc.Dropdown(id='permission-select',options=[{'label':key,'value':key} for key in sorted(PERMISSIONS)],
+                   placeholder='Search a permission (e.g., WriteDacl)',clearable=True,searchable=True),
+      html.Div(id='permission-definition',className='permission-definition')],className='panel permission-guide-panel'),
     card('Step-by-step path',html.Div(id='walkthrough'),cls='panel walk-panel'),
 
    ])
@@ -576,8 +580,8 @@ def explain_visualization_mode(mode):
     explanations={
      'paths':'ATTACK PATH — Selected accounts and selected target determine the visible routes. Graph layout changes the positions of these same nodes and edges; it does not change the underlying data.',
      'hierarchy':'AD HIERARCHY — Shows parent-child containment (Domain / OU / contained objects) for the chosen domain, not paths to a selected target. Account selection does not filter this organizational tree.',
-     'target':'TARGET-CENTERED — Shows accounts and objects within the chosen hop distance upstream of the selected target. The starting-account selection does not limit this wider target neighborhood.',
-     'explore':'EXPLORATION — Shows neighbors of the FIRST selected starting account (up to the hop limit). It is a general neighborhood, not necessarily an attack path.'
+     'target':'TARGET-CENTERED — Selected focus shows the current investigated paths upstream of the target; Overall sample shows a bounded wider upstream neighborhood. Only sampled objects are drawn.',
+     'explore':'EXPLORATION — Selected focus shows neighbors of the first chosen account. Overall sample shows a bounded set of highly connected objects. This is context, not proof of an attack path.'
     }
     return mode!='paths', explanations.get(mode,'')
 
@@ -791,13 +795,8 @@ def change_removed(_a,_b,_accounts,_target,edge):
     if ctx.triggered_id=='remove':return int(edge) if edge is not None else dash.no_update
     return dash.no_update
 
-@app.callback(Output('record-search-wrap','style'), Input('record-source','value'))
-def toggle_record_search(mode):
-    return {'display':'block'} if mode=='all' else {'display':'none'}
-
-
 @app.callback(Output('remove-edge','options'),
-    Input('record-source','value'),Input('record-search','value'),
+    Input('record-source','value'),Input('remove-edge','search_value'),
     Input('accounts','value'),Input('target','value'),Input('domain','value'),
     State('remove-edge','value'))
 def record_choices(mode,query,sources,target,domain,chosen):
@@ -837,8 +836,9 @@ def clear_invalid_record(options,value):
     valid={opt['value'] for opt in options or []}
     return value if value in valid else None
 
-@app.callback(Output('network','elements'),Output('network','layout'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'))
-def redraw(sources,target,chosen,removed,mode,domain,hops):
+@app.callback(Output('network','elements'),Output('network','layout'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'),
+ Input('graph-scope','value'))
+def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='focus'):
  DATA=active_data()
  ORG_GRAPH=active_org_graph()
  USER_IDS,TARGET_IDS=active_ids()
@@ -848,9 +848,18 @@ def redraw(sources,target,chosen,removed,mode,domain,hops):
  if mode=='hierarchy':
   elements,caption_override=hierarchy(DATA,ORG_GRAPH,domain)
  elif mode=='target':
-  elements,caption_override=target_radius(DATA,target,domain,hops)
+  if graph_scope=='overall':
+   elements,caption_override=target_radius(DATA,target,domain,hops)
+  else:
+   focus_nodes={target} if target else set()
+   for routes in paths.values():
+    for route in routes: focus_nodes.update(route)
+   elements,caption_override=target_radius(DATA,target,domain,hops,allowed_nodes=focus_nodes)
  elif mode=='explore':
-  elements,caption_override=explore(DATA,sources[0] if sources else None,domain,hops)
+  if graph_scope=='overall':
+   elements,caption_override=explore_overview(DATA,domain,hops)
+  else:
+   elements,caption_override=explore(DATA,sources[0] if sources else None,domain,hops)
  else:caption_override=None
  path_elements,_=layout_elements(paths,sources,target,'preset',removed=None)
  selected_links={(e['data']['source'],e['data']['target']):e['data']['relation']
