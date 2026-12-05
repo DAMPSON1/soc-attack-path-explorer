@@ -259,3 +259,12 @@ body{background:#f3f7fc!important;color:var(--soc-ink)}
 .network-display-grid .field:has(#graph-scope){min-width:245px}
 #graph-scope label{margin-right:9px;font-size:12px}
 #remove-edge .Select-placeholder{color:#58708b}
+
+/* Standalone reference: terms discovered in imported data are not guessed. */
+.permission-intro,.permission-count{color:#506b84;font-size:12px;line-height:1.45;margin:8px 0}
+.permission-count{font-weight:700;color:#2e5d86}
+.permission-definition ul{margin:7px 0;padding-left:20px}
+.permission-definition li{margin:5px 0}
+.permission-unverified{color:#8f5e21;font-weight:750;background:#fff8e8;
+  border-left:3px solid #c49139;padding:8px 10px;border-radius:0 5px 5px 0}
+.permission-sources a{color:#285f9c;text-decoration:underline}
