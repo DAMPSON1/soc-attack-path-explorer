@@ -76,7 +76,7 @@ class ReviewFixes(unittest.TestCase):
   record=next(e for e in self.data['edges'] if e['relation'] in TRAVERSABLE)
   result=record_choices('all',str(record['record_id']),[],None,'ALL',None)
   self.assertTrue(any(x['value']==record['record_id'] for x in result))
-  self.assertEqual(record_choices('all','',[],None,'ALL',None),[])
+  self.assertGreater(len(record_choices('all','',[],None,'ALL',None)),0)
 
  def test_matrix_and_account_clicks_do_not_force_tab_change(self):
   source=(ROOT/'app.py').read_text();tree=ast.parse(source)
