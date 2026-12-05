@@ -136,8 +136,12 @@ def _normalize_generic(doc):
         target=_clean_string(r.get('target'),f'relationships[{idx}].target')
         relation=_clean_string(r.get('type',r.get('relation')),f'relationships[{idx}].type')
         if source not in objects or target not in objects:raise ImportValidationError(f'Edge #{idx+1} refers to a missing object.')
+        # Unknown names are retained as evidence and glossary labels, not traversed.
+        # A simple safe label avoids treating arbitrary input as trusted instructions.
         if relation not in SUPPORTED_RELATIONS:
-            raise ImportValidationError(f'Unsupported relation {relation}: cannot infer correct security direction.')
+            if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.:/ -]{0,79}',relation):
+                raise ImportValidationError('Unsupported relation name: use a short plain-text label.')
+
         if relation=='MemberOf' and objects[target]['type']!='Group':
             raise ImportValidationError('MemberOf target must be a Group.')
         normalized.append({'source':source,'target':target,'type':relation})
@@ -165,7 +169,7 @@ def generic_to_zip(doc,output_path):
             zip_out.writestr(f'generic_{kind}.json',json.dumps({'meta':{'type':kind},'data':records_in_kind},ensure_ascii=False))
     return {'format':'Generic JSON','objects':len(objects),'unique_ids':len(objects),
             'relationship_entries':len(edges),'sections':{k:len(v) for k,v in grouped.items()},
-            'warnings':['Only listed relationship types are interpreted. Reachability is a simplified graph model, not exploit proof.']}
+            'warnings':['Only listed relationship types affect reachability. Other valid relation names are retained for dictionary review but are not interpreted or traversed.']}
 
 def prepare_input(path,converted_path):
     path=Path(path).expanduser().resolve()
