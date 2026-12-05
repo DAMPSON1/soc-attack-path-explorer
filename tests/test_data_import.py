@@ -46,12 +46,23 @@ class DataImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             p=Path(temp)/'bad.json';p.write_text('{ not valid }')
             with self.assertRaises(ImportValidationError):prepare_input(p,Path(temp)/'out.zip')
-    def test_unsupported_relationship_rejected(self):
+    def test_unknown_relationship_retained_but_not_traversed(self):
+        from permission_guide import catalog, entry
         doc=json.loads((ROOT/'import_examples/generic_company_demo.json').read_text())
-        doc['relationships'][0]['type']='MagicAttack'
+        doc['relationships'][0]['type']='UnknownDirectoryRight'
         with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaisesRegex(ImportValidationError,'Unsupported relation'):
-                generic_to_zip(doc,Path(temp)/'no.zip')
+            path=Path(temp)/'unknown.zip'
+            generic_to_zip(doc,path)
+            data=load_data(path)
+            self.assertIn('UnknownDirectoryRight',catalog(data))
+            self.assertEqual(entry('UnknownDirectoryRight',data)['status'],'needs_definition')
+            self.assertTrue(any(e['relation']=='UnknownDirectoryRight' for e in data['edges']))
+            self.assertFalse(any(e['relation']=='UnknownDirectoryRight'
+                                 for _,_,e in data['graph'].edges(data=True)))
+        doc['relationships'][0]['type']='<script>alert(1)</script>'
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ImportValidationError,'Unsupported relation name'):
+                generic_to_zip(doc,Path(temp)/'unsafe.zip')
     def test_duplicate_ids_rejected(self):
         doc=json.loads((ROOT/'import_examples/generic_company_demo.json').read_text())
         doc['objects'].append(doc['objects'][0].copy())
