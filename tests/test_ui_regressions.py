@@ -90,6 +90,6 @@ class ReviewFixes(unittest.TestCase):
   source=(ROOT/'app.py').read_text()
   self.assertIn("Output('node-focus-store','data')",source)
   self.assertIn("'network.elements' in ctx.triggered_prop_ids",source)
-  self.assertIn("if not focus and not permission:return styles",source)
+  self.assertIn("if not focus:return styles",source)
 
 if __name__=='__main__':unittest.main()

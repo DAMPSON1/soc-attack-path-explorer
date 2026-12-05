@@ -4,7 +4,7 @@ from pathlib import Path
 import networkx as nx
 import app
 from data_engine import TRAVERSABLE
-from permission_guide import PERMISSIONS, describe
+from permission_guide import PERMISSIONS, describe, catalog, entry, dataset_terms
 from simulation_views import comparison_figure
 from visual_modes import explore_overview, target_radius
 
@@ -41,20 +41,28 @@ class FinalReleaseChecks(unittest.TestCase):
             self.assertEqual(len(fields),4)
             self.assertTrue(all(len(text)>15 for text in fields[1:]))
         self.assertIn('access-control list',str(app.permission_definition('WriteDacl')))
-        self.assertIn('Typical authorized use',str(app.permission_definition('WriteDacl')))
+        self.assertIn('Who normally needs this?',str(app.permission_definition('WriteDacl')))
 
-    def test_dictionary_selection_highlights_only_matching_connections(self):
-        elements=[
-            {'data':{'id':'edge-match','source':'a','target':'b',
-                     'relation':'MemberOf','relations':['MemberOf','WriteDacl']}},
-            {'data':{'id':'edge-other','source':'b','target':'c','relation':'GenericAll'}}]
-        base=app.highlight_neighbors(None,elements,15,34)
-        styles=app.highlight_neighbors(None,elements,15,34,'WriteDacl')
-        self.assertGreater(len(styles),len(base))
-        hit=[x for x in styles if 'edge-match' in x['selector']]
-        miss=[x for x in styles if 'edge-other' in x['selector']]
-        self.assertEqual(hit[-1]['style']['opacity'],1)
-        self.assertLess(miss[-1]['style']['opacity'],.3)
+    def test_dictionary_is_standalone_and_explains_multiple_examples(self):
+        import inspect
+        self.assertGreaterEqual(len(PERMISSIONS),60)
+        item=entry('WriteDacl',self.data)
+        self.assertEqual(item['status'],'explained')
+        self.assertEqual(len(item['examples']),2)
+        self.assertNotEqual(item['examples'][0],item['examples'][1])
+        self.assertIn('In simple words',str(app.permission_definition('WriteDacl')))
+        self.assertIn('Everyday examples',str(app.permission_definition('WriteDacl')))
+        self.assertNotIn('permission-select',inspect.getsource(app.highlight_neighbors))
+        options=app.serve_layout()
+        self.assertIsNotNone(options)
+
+    def test_dynamic_unknown_names_are_explicitly_unverified(self):
+        data={'edges':[{'relation':'UnmappedRight2026'},{'relation':'WriteDacl'}]}
+        self.assertIn('UnmappedRight2026',catalog(data))
+        self.assertEqual(entry('UnmappedRight2026',data)['status'],'needs_definition')
+        self.assertIn('not verified',entry('UnmappedRight2026',data)['meaning'])
+        self.assertEqual(entry('UnmappedRight2026',data)['examples'],[])
+        self.assertNotIn('UnmappedRight2026',PERMISSIONS)
 
     def test_bounded_overall_and_focused_graphs(self):
         elements,caption=explore_overview(self.data,'ALL',2)

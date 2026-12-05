@@ -2,6 +2,20 @@
 
 An interactive visualization application for investigating relationships between Active Directory accounts, groups, computers, and privileged targets.
 
+## Permission dictionary
+
+The right-side **Permission dictionary** is a standalone, searchable reference. It does
+not change node or edge highlighting. It explains common Active Directory access
+rights and graph relationship types in plain language, with two examples and
+typical authorized uses. It is a learning aid, not an authorization policy.
+
+When a different dataset is loaded, the dictionary automatically lists its
+additional relationship names. Any unrecognized name is clearly identified
+as **meaning not verified**; it is not given a guessed explanation. New
+definitions require validation against the exporting product's documentation.
+Unknown relationship names accepted in generic JSON are retained as source
+records for inspection but are not treated as traversable permission paths.
+
 ## Features
 
 - **Attack-Path Network:** Explore directed relationships and inspect paths to selected targets.

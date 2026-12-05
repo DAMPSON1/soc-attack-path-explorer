@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 from data_engine import load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
 from visual_modes import containment_graph, hierarchy, target_radius, explore, explore_overview
 from simulation_views import comparison_figure, path_delta, permission_impact_summary
-from permission_guide import PERMISSIONS, describe
+from permission_guide import PERMISSIONS, catalog, entry, dataset_terms, SOURCES
 from investigation_options import simulation_record_options
 from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
@@ -491,9 +491,15 @@ def serve_layout():
    ]),
    html.Aside(className='right',children=[
     card('Details on demand',html.Div(id='details',children='Hover over a circle or link for details.'),cls='panel details-panel'),
-    html.Details([html.Summary('Permission guide · search and highlight'),
-      dcc.Dropdown(id='permission-select',options=[{'label':key,'value':key} for key in sorted(PERMISSIONS)],
-                   placeholder='Search a permission (e.g., WriteDacl)',clearable=True,searchable=True),
+    html.Details([html.Summary('Permission dictionary · plain-language reference'),
+      html.P('Standalone reference. Search by right or relationship name; it does not change the graph.',
+             className='permission-intro'),
+      dcc.Dropdown(id='permission-select',
+                   options=[{'label':key+(' · New in dataset' if key not in PERMISSIONS else ''),
+                             'value':key} for key in catalog(DATA)],
+                   placeholder='Search any right or observed relationship',clearable=True,searchable=True),
+      html.Div(f'{len(PERMISSIONS)} explained entries · {len(dataset_terms(DATA)-set(PERMISSIONS))} dataset terms needing verification',
+               className='permission-count'),
       html.Div(id='permission-definition',className='permission-definition')],className='panel permission-guide-panel'),
     card('Step-by-step path',html.Div(id='walkthrough'),cls='panel walk-panel'),
 
@@ -905,19 +911,28 @@ def remember_node_focus(tapped,clear,elements):
 @app.callback(Output('permission-definition','children'),Input('permission-select','value'))
 def permission_definition(permission):
     if not permission:
-        return html.P('Choose a permission to see an explanation and highlight matching links.',className='hint')
-    title,meaning,example,who=describe(permission)
-    return [html.H4(f'{permission} · {title}'),
-            html.Div([html.B('Meaning'),html.P(meaning)]),
-            html.Div([html.B('Example'),html.P(example)]),
-            html.Div([html.B('Typical authorized use'),html.P(who)]),
-            html.P('Examples vary by object type. Clear the selection to restore the graph.',className='hint')]
+        return html.P('Find a right or relationship, see what it means, and read simple examples.',className='hint')
+    item=entry(permission,active_data())
+    if item['status']=='needs_definition':
+        return [html.H4(permission),
+                html.P('Found in this dataset · Meaning not verified',className='permission-unverified'),
+                html.P(item['meaning']),
+                html.P('This name is added to the dictionary automatically for this dataset. It is not an invented definition.'),
+                html.P('Check the exporting tool’s documentation or the directory owner before assigning a meaning.')]
+    return [html.H4(f"{permission} · {item['title']}"),
+            html.Div([html.B('In simple words'),html.P(item['meaning'])]),
+            html.Div([html.B('Everyday examples'),
+                      html.Ul([html.Li(example) for example in item['examples']])]),
+            html.Div([html.B('Who normally needs this?'),html.P(item['who'])]),
+            html.P('Rights depend on the object and its configuration; examples are illustrative.',className='hint'),
+            html.Div([html.B('Reference material'),
+                      html.Ul([html.Li(html.A(title,href=url,target='_blank',rel='noopener noreferrer'))
+                               for title,url in SOURCES.items()])],className='permission-sources')]
 
 @app.callback(Output('network','stylesheet'),
  Input('node-focus-store','data'),Input('network','elements'),
- Input('edge-label-size','value'),Input('node-size','value'),
- Input('permission-select','value'))
-def highlight_neighbors(focus,elements,label_size,node_size,permission=None):
+ Input('edge-label-size','value'),Input('node-size','value'))
+def highlight_neighbors(focus,elements,label_size,node_size):
     import copy
     styles=copy.deepcopy(STYLE)
     node_size=int(node_size or 34)
@@ -940,7 +955,7 @@ def highlight_neighbors(focus,elements,label_size,node_size,permission=None):
           'text-background-padding':max(2,round(label_size*.23)),
           'text-background-color':'#fff'}}
     ])
-    if not focus and not permission:return styles
+    if not focus:return styles
     neighbors={focus};adjacent_edges=set()
     for item in elements or []:
         d=item.get('data',{})
@@ -958,17 +973,6 @@ def highlight_neighbors(focus,elements,label_size,node_size,permission=None):
             style=({'opacity':1,'border-color':'#d99022','border-width':5}
                    if eid in neighbors else {'opacity':.10,'text-opacity':.04})
         extras.append({'selector':'[id = "'+str(eid).replace('"','')+'"]','style':style})
-    if permission:
-        for elem in elements or []:
-            d=elem.get('data',{})
-            if 'source' not in d:continue
-            relation_types=set(d.get('relations') or [d.get('relation')])
-            found=permission in relation_types
-            extra={'line-color':'#245cb1','target-arrow-color':'#245cb1',
-                   'width':5,'opacity':1,'text-opacity':1} if found else {
-                   'opacity':.17,'text-opacity':.10}
-            extras.append({'selector':'[id = "'+str(d.get('id','')).replace('"','')+'"]',
-                           'style':extra})
     return styles+extras
 
 def edge_evidence_card(edge):
