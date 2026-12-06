@@ -7,11 +7,12 @@ import dash_cytoscape as cyto
 import networkx as nx
 import plotly.graph_objects as go
 from data_engine import removal_ids, load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
+from community_views import overview as community_overview, extract as community_extract
 from visual_modes import containment_graph, hierarchy, target_radius, explore, explore_overview
 from simulation_views import comparison_figure, path_delta, permission_impact_summary
 from permission_guide import PERMISSIONS, catalog, entry, dataset_terms, SOURCES
 from investigation_options import simulation_record_options
-from data_import import prepare_input, generic_to_zip, ImportValidationError, MAX_UPLOAD_BYTES
+from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
 
 ROOT = Path(__file__).resolve().parent
@@ -24,16 +25,6 @@ CLOUD = os.environ.get('SOC_CLOUD_MODE')=='1'
 REGISTRY = {'sample': {'data':BASE_DATA, 'path':ROOT/'ad_sampledata.zip',
                       'label':'Sample dataset', 'created':time.time()}}
 REGISTRY_LOCK=threading.RLock()
-# A fixed, synthetic teaching dataset is available on both local and hosted versions.
-def presentation_demo_entry():
-    import json
-    with REGISTRY_LOCK:
-        if 'presentation' not in REGISTRY:
-            path=Path(tempfile.gettempdir())/'soc_presentation_demo.zip'
-            doc=json.loads((ROOT/'import_examples'/'presentation_demo.json').read_text())
-            generic_to_zip(doc,path)
-            REGISTRY['presentation']={'data':load_data(path),'path':path,'label':'Presentation demo dataset','created':time.time()}
-    return REGISTRY['presentation']
 # Local-only program: a single browser session may select a separate dataset without
 # changing the data visible to another browser session.
 def active_key():
@@ -98,7 +89,7 @@ GUIDE = {
  'GetChangesAll':('Directory replication right','A directory replication permission; assess together with other required rights.'),
 }
 COLORS={'User':'#397dcc','Group':'#885bbf','Computer':'#168e89','Domain':'#db9652','Unresolved':'#94a3b8'}
-app=Dash(__name__,title='SOC Attack Path Explorer | BloodHound',suppress_callback_exceptions=True)
+app=Dash(__name__,title='Identity Relationship and Attack Path Explorer | BloodHound',suppress_callback_exceptions=True)
 server=app.server
 server.secret_key=os.environ.get('SOC_SESSION_SECRET') or os.urandom(32)
 server.config['MAX_CONTENT_LENGTH']=40 * 1024 * 1024
@@ -126,12 +117,12 @@ def _alternative_html(which):
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>' + page_title + ' | SOC Attack Path Explorer</title>'
+        '<title>' + page_title + ' | Identity Relationship and Attack Path Explorer</title>'
         '<style>body{font-family:Arial,sans-serif;margin:0;background:#f5f7fa;color:#14253c}'
         'header{background:#132742;color:white;padding:18px 28px;display:flex;justify-content:space-between;align-items:center}'
         'a{color:inherit}main{margin:24px auto;max-width:1400px;padding:0 20px}'
         '.plotly-graph-div{width:100%!important}</style></head><body>'
-        '<header><strong>SOC ATTACK PATH EXPLORER · ' + page_title + '</strong>'
+        '<header><strong>IDENTITY RELATIONSHIP AND ATTACK PATH EXPLORER · ' + page_title + '</strong>'
         '<a href="/">Back to dashboard</a></header>'
         '<main>' + chart + '</main></body></html>'
     )
@@ -363,7 +354,7 @@ def serve_layout():
  SOURCE_LABEL=active_entry()['label']
  return html.Div(className='app',children=[
  html.Header(className='topbar',children=[
-  html.Div([html.Div('◈',className='brand-icon'),html.Div([html.Div('SOC ATTACK PATH EXPLORER',className='brand'),html.Div('Investigate privileged-access relationships',className='subbrand')])],className='brand-row'),
+  html.Div([html.Div('◈',className='brand-icon'),html.Div([html.Div('IDENTITY RELATIONSHIP AND ATTACK PATH EXPLORER',className='brand'),html.Div('Investigate privileged-access relationships',className='subbrand')])],className='brand-row'),
   html.Div([
     html.A('Parallel Coordinates',href='/alternatives/parallel-coordinates',target='_blank',
            style={'color':'#eaf6ff','marginRight':'16px','textDecoration':'underline'}),
@@ -391,14 +382,14 @@ def serve_layout():
      html.P('Review the file details, then load it into the dashboard.',className='source-subtitle'),
      html.Button('Load selected dataset',id='confirm-dataset',n_clicks=0,className='primary-btn load-dataset-btn',disabled=CLOUD),
      html.Button('Use sample dataset',id='restore-dataset',n_clicks=0,className='secondary-btn sample-dataset-btn'),
-     html.Button('Use presentation demo',id='presentation-dataset',n_clicks=0,className='secondary-btn sample-dataset-btn'),
+     
      html.Div('Current dataset',className='source-label'),
      html.Div(SOURCE_LABEL,className='source-active-name')
     ]),
     dcc.Store(id='pending-dataset',storage_type='memory')
    ])
   ]),
-  html.Div(className='headline',children=[html.H1('Investigate privileged-access paths')]),
+  html.Div(className='headline',children=[html.H1('Discover relationships and investigate access paths')]),
   html.Div(html.Span(id='reached'),style={'display':'none'}),
   html.Div(className='workspace',children=[
    html.Aside(className='side',children=[
@@ -441,12 +432,12 @@ def serve_layout():
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
       html.Details([html.Summary('Display options'),
        html.Div([
-        field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'},{'label':'Exploration network','value':'explore'}],value='paths',clearable=False)),
+        field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'}],value='paths',clearable=False)),
         field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
-        field('Graph scope (radial / explore)',dcc.RadioItems(id='graph-scope',value='focus',inline=True,
+        field('Graph scope (radial)',dcc.RadioItems(id='graph-scope',value='focus',inline=True,
             options=[{'label':' Selected focus','value':'focus'},
                      {'label':' Overall sample','value':'overall'}])),
-        field('Max hops (radial / explore)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
+        field('Max hops (radial)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
        ],className='network-display-grid'),
        html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
       ],className='network-display-toolbar'),
@@ -497,7 +488,29 @@ def serve_layout():
          html.Div(id='sim-status',className='simulation-status')],
          className='simulation-detail-toggle')
      ])
-     ])
+     ]),
+     dcc.Tab(label='4 · Community exploration',value='community-view',className='view-tab',selected_className='view-tab-selected',children=[
+      html.Div(className='tab-content',children=[
+       html.H3('Discover connected communities'),
+       html.P('Each circle represents a community detected from modeled directory connections. Size represents members; arrows and numbers show directed connections between communities. Select a circle or use the list to extract a community.'),
+       html.Div(id='community-caption',className='hint'),
+       cyto.Cytoscape(id='community-overview',elements=[],layout={'name':'cose','animate':False,'fit':True,'padding':35},style={'height':'380px','width':'100%'},stylesheet=[
+        {'selector':'node','style':{'background-color':'data(color)','width':'data(size)','height':'data(size)','label':'data(label)','font-size':12,'text-valign':'center','color':'#fff','text-outline-color':'#334155','text-outline-width':1}},
+        {'selector':'edge','style':{'width':'data(weight)','line-color':'#94a3b8','target-arrow-color':'#94a3b8','target-arrow-shape':'triangle','curve-style':'bezier','label':'data(label)','font-size':10}}]),
+       field('Extract community',dcc.Dropdown(id='community-select',clearable=False)),
+       field('Context beyond extracted members (hops)',dcc.Dropdown(id='community-hops',options=[{'label':str(n),'value':n} for n in range(5)],value=0,clearable=False)),
+       html.H3('Extracted relationships'),html.Div(id='community-detail-caption',className='hint'),
+       cyto.Cytoscape(id='community-detail',elements=[],layout={'name':'cose','animate':False,'fit':True,'padding':35},style={'height':'480px','width':'100%'},stylesheet=[
+        {'selector':'node','style':{'background-color':'data(color)','label':'data(label)','width':30,'height':30,'font-size':11,'text-valign':'bottom','text-wrap':'wrap','text-max-width':115}},
+        {'selector':'node[connector > 0]','style':{'border-width':3,'border-color':'#e09b32'}},
+        {'selector':'edge','style':{'line-color':'#aab7c4','width':2,'target-arrow-shape':'triangle','target-arrow-color':'#aab7c4','curve-style':'bezier'}},
+        {'selector':'edge[cross = 1]','style':{'line-color':'#d58a35','target-arrow-color':'#d58a35','width':3}}]),
+       html.Div('Color = community · Amber outline = connects to another community · Amber line = cross-community relationship',className='hint'),
+       html.Div(id='community-evidence',className='hint'),
+       html.H4('Cross-community connectors'),html.Div(id='community-connectors'),
+       field('Investigate a member account',dcc.Dropdown(id='community-account',clearable=True,placeholder='Select an account')),
+       html.Button('Investigate paths to selected target',id='community-investigate',n_clicks=0,className='primary-btn')
+      ])]),
     ]),
    ]),
    html.Aside(className='right',children=[
@@ -516,7 +529,7 @@ def serve_layout():
 
    ])
   ]),
-  html.Footer('SOC Attack Path Explorer · Information Visualization Project',className='footer')
+  html.Footer('Identity Relationship and Attack Path Explorer · Information Visualization Project',className='footer')
  ]),
  dcc.Store(id='removed-store'),
  dcc.Store(id='node-focus-store')
@@ -584,13 +597,6 @@ def activate_dataset(confirm,restore,pending):
         entry['pending']=False
     session['active_dataset']=pending
     return '/?dataset='+pending[:12]
-
-@app.callback(Output('source-refresh','href',allow_duplicate=True),Input('presentation-dataset','n_clicks'),prevent_initial_call=True)
-def activate_presentation_demo(clicks):
-    if not clicks:return dash.no_update
-    presentation_demo_entry()
-    session['active_dataset']='presentation'
-    return '/?dataset=presentation'
 
 @app.callback(Output('accounts','options'),Output('target','options'),Input('domain','value'))
 def filter_domain(domain):
@@ -808,6 +814,30 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed)
             return [uid],tid,'network-view'
     return dash.no_update,dash.no_update,dash.no_update
 
+@app.callback(Output('community-overview','elements'),Output('community-select','options'),Output('community-select','value'),Output('community-caption','children'),Input('domain','value'),Input('community-overview','tapNodeData'))
+def update_community_overview(domain,tapped):
+    elements,options,caption=community_overview(active_data(),domain or 'ALL')
+    valid={o['value'] for o in options}
+    value=tapped.get('id') if ctx.triggered_id=='community-overview' and tapped else None
+    return elements,options,value if value in valid else (options[0]['value'] if options else None),caption
+
+@app.callback(Output('community-detail','elements'),Output('community-account','options'),Output('community-connectors','children'),Output('community-detail-caption','children'),Output('community-account','value'),Input('domain','value'),Input('community-select','value'),Input('community-hops','value'))
+def update_community_detail(domain,selected,hops):
+    elements,users,rows,caption=community_extract(active_data(),domain or 'ALL',selected,hops)
+    return elements,users,html.Ul([html.Li(f'{name} · {count} other communities · {degree} neighbors') for name,count,degree in rows[:15]]) if rows else 'No cross-community connectors.',caption,None
+
+@app.callback(Output('community-evidence','children'),Input('community-detail','tapNodeData'),Input('community-detail','tapEdgeData'))
+def community_evidence(node,edge):
+    if ctx.triggered_prop_ids and 'community-detail.tapEdgeData' in ctx.triggered_prop_ids and edge:
+        return f"Relationship records: "+', '.join(f"{r['relation']} #{r['record_id']}" for r in edge.get('record_details',[]))
+    if node:return f"{node.get('full')} · {node.get('kind')} · Community {node.get('community')} · connects to {node.get('connector',0)} other communities"
+    return 'Click a member or relationship for details.'
+
+@app.callback(Output('accounts','value',allow_duplicate=True),Output('main-view','value',allow_duplicate=True),Output('viz-mode','value',allow_duplicate=True),Input('community-investigate','n_clicks'),State('community-account','value'),prevent_initial_call=True)
+def investigate_community_member(clicks,account):
+    if clicks and account in {uid for uid,_ in active_users()}:return [account],'network-view','paths'
+    return dash.no_update,dash.no_update,dash.no_update
+
 @app.callback(Output('remove','disabled'),Input('remove-edge','value'))
 def simulation_button_disabled(record_id):
     return not removal_ids(record_id)
@@ -935,7 +965,7 @@ def permission_definition(permission):
         return [html.H4(permission),
                 html.P('Found in this dataset · Meaning not verified',className='permission-unverified'),
                 html.P(item['meaning']),
-                html.P('This name is added to the dictionary automatically for this dataset. It is not an invented definition.'),
+                html.P('This name is added to the dictionary automatically for this dataset.'),
                 html.P('Check the exporting tool’s documentation or the directory owner before assigning a meaning.')]
     return [html.H4(f"{permission} · {item['title']}"),
             html.Div([html.B('In simple words'),html.P(item['meaning'])]),

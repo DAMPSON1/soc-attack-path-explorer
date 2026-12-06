@@ -17,7 +17,7 @@ echo Checking project dependencies...
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 if errorlevel 1 goto fail
 echo.
-echo Starting SOC Explorer. Select datasets inside the browser Data Source panel.
+echo Starting Identity Relationship and Attack Path Explorer. Select datasets inside the browser Data Source panel.
 .venv\Scripts\python.exe app.py
 if errorlevel 1 goto fail
 exit /b 0

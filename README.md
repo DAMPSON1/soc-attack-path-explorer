@@ -1,4 +1,4 @@
-# SOC Attack Path Explorer
+# Identity Relationship and Attack Path Explorer
 
 An interactive visualization application for investigating relationships between Active Directory accounts, groups, computers, and privileged targets.
 
@@ -77,6 +77,5 @@ See [README_LOCAL_TESTS.md](README_LOCAL_TESTS.md) for the testing workflow and 
 
 The application supports three connected investigative tasks: **identify reachable privileged targets, explain the relationships that create those paths, and evaluate the effects of selected relationship changes.**
 
-## Presentation demo
-
-In Data Source, select **Use presentation demo** to load a small synthetic directory on either the hosted or local version. Select Alice and Bob and the Tier 0 Admins target to demonstrate shared paths and multiple-record simulation. The standalone Permission Dictionary includes 65 documented relationships, with two examples each.
+## Community exploration
+Use tab 4 to discover Louvain communities across modeled directory connections. The overview aggregates directed links between communities. Select a community to extract its members, inspect connectors, expand context by hops, and investigate a member against the selected target. The bundled BloodHound data is the presentation dataset.

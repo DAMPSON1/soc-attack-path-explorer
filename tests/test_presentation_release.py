@@ -74,8 +74,7 @@ def test_http_pages():
     for path in ('/','/_dash-layout','/_dash-dependencies','/alternatives/parallel-coordinates','/alternatives/sunburst'):
         assert client.get(path).status_code==200
 
-def test_builtin_demo():
+def test_default_bloodhound_dataset():
     with app.server.test_request_context('/'):
-        assert app.activate_presentation_demo(1)=='/?dataset=presentation'
-        assert app.active_data()['objects']['U1']['name']=='Alice@EXAMPLE.LOCAL'
-        assert app.analyze(app.active_data(),['U1','U2'],'G2',[3,4,5,6])=={'U1':[], 'U2':[]}
+        assert app.active_data() is app.BASE_DATA
+        assert 'presentation-dataset' not in str(app.server.test_client().get('/_dash-layout').data)

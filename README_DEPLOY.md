@@ -1,4 +1,4 @@
-# SOC Attack Path Explorer — GitHub and Render deployment
+# Identity Relationship and Attack Path Explorer — GitHub and Render deployment
 
 This repository holds a Dash application and **synthetic** demonstration data. The locally tested BloodHound ZIP supplied separately by a user must **never** be uploaded to the repository or Render.
 
@@ -10,7 +10,7 @@ This repository holds a Dash application and **synthetic** demonstration data. T
 git init
 git branch -M main
 git add .
-git commit -m "Initial SOC Attack Path Explorer"
+git commit -m "Initial Identity Relationship and Attack Path Explorer"
 git remote add origin https://github.com/DAMPSON1/soc-attack-path-explorer.git
 git push -u origin main
 ```
