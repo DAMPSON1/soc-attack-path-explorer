@@ -6,12 +6,12 @@ from dash import Dash, html, dcc, Input, Output, State, ctx
 import dash_cytoscape as cyto
 import networkx as nx
 import plotly.graph_objects as go
-from data_engine import load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
+from data_engine import removal_ids, load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
 from visual_modes import containment_graph, hierarchy, target_radius, explore, explore_overview
 from simulation_views import comparison_figure, path_delta, permission_impact_summary
 from permission_guide import PERMISSIONS, catalog, entry, dataset_terms, SOURCES
 from investigation_options import simulation_record_options
-from data_import import prepare_input, ImportValidationError, MAX_UPLOAD_BYTES
+from data_import import prepare_input, generic_to_zip, ImportValidationError, MAX_UPLOAD_BYTES
 from flask import session
 
 ROOT = Path(__file__).resolve().parent
@@ -24,6 +24,16 @@ CLOUD = os.environ.get('SOC_CLOUD_MODE')=='1'
 REGISTRY = {'sample': {'data':BASE_DATA, 'path':ROOT/'ad_sampledata.zip',
                       'label':'Sample dataset', 'created':time.time()}}
 REGISTRY_LOCK=threading.RLock()
+# A fixed, synthetic teaching dataset is available on both local and hosted versions.
+def presentation_demo_entry():
+    import json
+    with REGISTRY_LOCK:
+        if 'presentation' not in REGISTRY:
+            path=Path(tempfile.gettempdir())/'soc_presentation_demo.zip'
+            doc=json.loads((ROOT/'import_examples'/'presentation_demo.json').read_text())
+            generic_to_zip(doc,path)
+            REGISTRY['presentation']={'data':load_data(path),'path':path,'label':'Presentation demo dataset','created':time.time()}
+    return REGISTRY['presentation']
 # Local-only program: a single browser session may select a separate dataset without
 # changing the data visible to another browser session.
 def active_key():
@@ -176,7 +186,7 @@ def layout_elements(paths, sources, target, mode, removed=None):
  records_by_pair=collections.defaultdict(list)
  for e in DATA['edges']:
   a,b=e['source'],e['target']
-  if e['record_id']==removed or e['relation'] not in TRAVERSABLE:continue
+  if e['record_id'] in removal_ids(removed) or e['relation'] not in TRAVERSABLE:continue
   if (a,b) in edgepairs:
    records_by_pair[(a,b)].append(e)
  attention={'GenericAll','WriteDacl','WriteOwner','AddMember','GetChangesAll','AdminTo','ForceChangePassword'}
@@ -381,6 +391,7 @@ def serve_layout():
      html.P('Review the file details, then load it into the dashboard.',className='source-subtitle'),
      html.Button('Load selected dataset',id='confirm-dataset',n_clicks=0,className='primary-btn load-dataset-btn',disabled=CLOUD),
      html.Button('Use sample dataset',id='restore-dataset',n_clicks=0,className='secondary-btn sample-dataset-btn'),
+     html.Button('Use presentation demo',id='presentation-dataset',n_clicks=0,className='secondary-btn sample-dataset-btn'),
      html.Div('Current dataset',className='source-label'),
      html.Div(SOURCE_LABEL,className='source-active-name')
     ]),
@@ -458,10 +469,10 @@ def serve_layout():
            options=[{'label':' On path','value':'paths'},
                     {'label':' All records','value':'all'}],
            labelStyle={'marginRight':'20px'})],className='record-scope-control'),
-       html.Div([html.Div([html.Label('Relationship record to test',className='field-label'),
+       html.Div([html.Div([html.Label('Relationship records to test',className='field-label'),
          dcc.Dropdown(id='remove-edge',placeholder='Type a record ID, permission or object name',
-                      searchable=True,clearable=True),
-         html.Small('Type directly in this box to search all records; choose one result.',
+                      searchable=True,clearable=True,multi=True),
+         html.Small('Type directly in this box to search all records; choose one or more results.',
                     className='record-choice-note')],
            style={'flex':'1','minWidth':'260px'}),
           html.Div([html.Button('Simulate removal',id='remove',n_clicks=0,className='primary-btn',disabled=True),html.Button('Restore',id='reset',n_clicks=0,className='secondary-btn')],className='button-row')],className='simulation-toolbar'),
@@ -574,6 +585,13 @@ def activate_dataset(confirm,restore,pending):
     session['active_dataset']=pending
     return '/?dataset='+pending[:12]
 
+@app.callback(Output('source-refresh','href',allow_duplicate=True),Input('presentation-dataset','n_clicks'),prevent_initial_call=True)
+def activate_presentation_demo(clicks):
+    if not clicks:return dash.no_update
+    presentation_demo_entry()
+    session['active_dataset']='presentation'
+    return '/?dataset=presentation'
+
 @app.callback(Output('accounts','options'),Output('target','options'),Input('domain','value'))
 def filter_domain(domain):
  USERS=active_users()
@@ -663,10 +681,11 @@ def update_simulation_comparison(sources,target,removed,focus):
         before_count=0
         after_count=0
     else:
-        record=data['edges'][int(removed)]
-        a,b=record['source'],record['target']
-        remaining=[e for e in data['edges'] if e['record_id']!=int(removed)
-                   and e['source']==a and e['target']==b and e['relation'] in TRAVERSABLE]
+        selected=[e for e in data['edges'] if e['record_id'] in removal_ids(removed)]
+        record=selected[0]
+        pairs={(e['source'],e['target']) for e in selected}
+        remaining=[e for e in data['edges'] if e['record_id'] not in removal_ids(removed)
+                   and (e['source'],e['target']) in pairs and e['relation'] in TRAVERSABLE]
         before_count=sum(x['before'] for x in results)
         after_count=sum(x['after'] for x in results)
         before_routes=analyze(data,sources,target,None,max_paths=3) if target else {}
@@ -677,7 +696,7 @@ def update_simulation_comparison(sources,target,removed,focus):
         elif after_count<before_count:
             outcome='Some access interrupted'
         elif remaining:
-            outcome='Connection still supported'
+            outcome='Some connections still supported' if len(pairs)>1 else 'Connection still supported'
         elif changed_routes:
             outcome='Alternative route remains'
         elif before_count>0:
@@ -706,9 +725,9 @@ def update_simulation_comparison(sources,target,removed,focus):
         cards=[html.Div([
             html.Span('●',className='verdict-symbol'),
             html.Span(outcome,className='simulation-verdict-title'),
-            html.Span('◆ '+capability_note if remaining else '✕ Connection removed',
+            html.Span('◆ '+capability_note if remaining else '✕ Connection(s) removed',
                       className='verdict-capability'),
-            html.Span(f'{before_count} → {after_count} · {impact_note}',
+            html.Span(f'{before_count} → {after_count} · {len(selected)} record(s) · {impact_note}',
                       className='verdict-reachability',title=reachability_note)
           ],className='simulation-verdict visual-verdict impact-'+tone)]
 
@@ -791,14 +810,14 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed)
 
 @app.callback(Output('remove','disabled'),Input('remove-edge','value'))
 def simulation_button_disabled(record_id):
-    return record_id is None
+    return not removal_ids(record_id)
 
 
 @app.callback(Output('removed-store','data'),Input('remove','n_clicks'),Input('reset','n_clicks'),
  Input('accounts','value'),Input('target','value'),State('remove-edge','value'),prevent_initial_call=True)
 def change_removed(_a,_b,_accounts,_target,edge):
     if ctx.triggered_id in ('reset','accounts','target'):return None
-    if ctx.triggered_id=='remove':return int(edge) if edge is not None else dash.no_update
+    if ctx.triggered_id=='remove':return (sorted(removal_ids(edge)) if isinstance(edge,list) else int(edge)) if removal_ids(edge) else dash.no_update
     return dash.no_update
 
 @app.callback(Output('remove-edge','options'),
@@ -813,9 +832,10 @@ def record_choices(mode,query,sources,target,domain,chosen):
     term=(query or '').strip().casefold().lstrip('#')
     if not term:
         samples=[e for e in data['edges'] if e['relation'] in TRAVERSABLE][:30]
-        if chosen is not None and 0<=int(chosen)<len(data['edges']):
-            existing=data['edges'][int(chosen)]
-            if existing not in samples:samples.insert(0,existing)
+        for idx in sorted(removal_ids(chosen)):
+            if 0<=idx<len(data['edges']):
+                existing=data['edges'][idx]
+                if existing not in samples:samples.insert(0,existing)
         return [{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
                  'value':e['record_id']} for e in samples]
     result=[]
@@ -829,9 +849,8 @@ def record_choices(mode,query,sources,target,domain,chosen):
             result.append({'label':f"{source} → {dest} · {e['relation']} · record #{e['record_id']}",
                            'value':e['record_id']})
             if len(result)>=100:break
-    if chosen is not None and all(item['value']!=chosen for item in result):
-        idx=int(chosen)
-        if 0<=idx<len(data['edges']):
+    for idx in sorted(removal_ids(chosen)):
+        if 0<=idx<len(data['edges']) and all(item['value']!=idx for item in result):
             e=data['edges'][idx]
             result.insert(0,{'label':f"{short(e['source'])} → {short(e['target'])} · {e['relation']} · record #{e['record_id']}",
                              'value':e['record_id']})
@@ -841,7 +860,7 @@ def record_choices(mode,query,sources,target,domain,chosen):
 @app.callback(Output('remove-edge','value'),Input('remove-edge','options'),State('remove-edge','value'),prevent_initial_call=True)
 def clear_invalid_record(options,value):
     valid={opt['value'] for opt in options or []}
-    return value if value in valid else None
+    return [v for v in (value or []) if v in valid] if isinstance(value,list) else (value if value in valid else None)
 
 @app.callback(Output('network','elements'),Output('network','layout'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'),
  Input('graph-scope','value'))
@@ -890,14 +909,13 @@ def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='focus'):
  caption=caption_override or f'{len([e for e in elements if "source" not in e["data"]])} displayed nodes · {len(displayed_links)} displayed connections · {sum(v>1 for v in usage.values())} shared intermediate nodes'
  impact=simulation_impact(DATA,USER_IDS,TARGET_IDS,removed)
  if removed is not None:
-  record=DATA['edges'][int(removed)]
-  sim=(f"Excluded one {record['relation']} record (#{removed}). "
+  sim=(f"Excluded {len(removal_ids(removed))} selected record(s). "
        f"Reachable account-target pairs: {impact['before_pairs']} → {impact['after_pairs']} "
        f"(change: -{impact['lost_pairs']}; affected accounts: {impact['affected_accounts']}). "
        + ('NO REACHABILITY CHANGE: another modeled connection or route may remain. ' if impact['lost_pairs']==0 else 'REACHABILITY REDUCED: inspect which accounts lost access below. ')
-       + 'Simulation only.')
+       + 'Review the remaining routes.')
  else:
-  sim=f"Baseline: {impact['before_pairs']} reachable account-target pairs. No real AD permissions are modified."
+  sim=f"Baseline: {impact['before_pairs']} reachable account-target pairs. Select records to explore changes."
  display_layout=({'name':'breadthfirst','directed':True,'fit':True,'padding':35,'spacingFactor':1.35,'animate':False} if mode=='hierarchy' else {'name':'preset','fit':True,'padding':55,'animate':False} if mode=='target' else {'name':'cose','fit':True,'padding':50,'animate':False,'nodeRepulsion':90000,'idealEdgeLength':95} if mode=='explore' else {'name':chosen or 'preset','fit':True,'padding':40,'spacingFactor':1.3,'directed':True,'animate':False})
  return elements,display_layout,cards,steps or 'Choose an account with a route.',stats,caption,sim
 
@@ -995,19 +1013,21 @@ def edge_evidence_card(edge):
 def changed_connection_evidence(data,removed):
     """Permission evidence for the two objects touched by a simulated record exclusion."""
     if removed is None:return []
-    record=data['edges'][int(removed)]
-    a,b=record['source'],record['target']
-    remaining=[r for r in data['edges']
-               if r['source']==a and r['target']==b and r['record_id']!=record['record_id']
-               and r['relation'] in TRAVERSABLE]
+    selected=[e for e in data['edges'] if e['record_id'] in removal_ids(removed)]
+    pairs={(e['source'],e['target']) for e in selected}
     names=lambda n: data['objects'].get(n,{}).get('name',n)
-    return [
-        html.B(f"{names(a)} → {names(b)}"),
-        html.Div(f"Excluded: {record['relation']} · #{record['record_id']}"),
-        html.Div('Remaining: '+(', '.join(f"{r['relation']} #{r['record_id']}" for r in remaining)
+    evidence=[]
+    for a,b in sorted(pairs):
+        excluded=[e for e in selected if (e['source'],e['target'])==(a,b)]
+        remaining=[r for r in data['edges'] if (r['source'],r['target'])==(a,b)
+                   and r['record_id'] not in removal_ids(removed) and r['relation'] in TRAVERSABLE]
+        evidence.extend([html.B(f"{names(a)} → {names(b)}"),
+            html.Div('Excluded: '+', '.join(f"{e['relation']} · #{e['record_id']}" for e in excluded)),
+            html.Div('Remaining: '+(', '.join(f"{r['relation']} #{r['record_id']}" for r in remaining)
                      if remaining else 'No supporting records on this connection')),
-        html.Div(permission_impact_summary(record,remaining),className='evidence-impact-note')
-    ]
+            html.Div(permission_impact_summary(excluded[0],remaining),className='evidence-impact-note')])
+    return evidence
+
 
 @app.callback(Output('simulation-click-evidence','children'),
               Output('simulation-click-evidence','style'),
@@ -1056,7 +1076,7 @@ def details(node,edge,tap,tap_edge):
           html.Div([html.B('From: '),short(d['source'])]),
           html.Div([html.B('To: '),short(d['target'])]),
           html.Div(items,className='relationship-records'),
-          html.P('Amber indicates a permission to review, not a validated risk score.',className='hint')]
+          html.P('Amber marks a permission for review.',className='hint')]
  return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
 
 def _check_simulation_at_startup():

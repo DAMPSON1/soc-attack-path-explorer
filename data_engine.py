@@ -61,29 +61,26 @@ def candidates(data,domain=None):
     targets=[(i,v) for i,v in obj.items() if v['type']=='Group' and ('DOMAIN ADMINS@' in v['name'].upper() or 'ENTERPRISE ADMINS@' in v['name'].upper()) and (not domain or v['domain']==domain)]
     return sorted(users,key=lambda x:x[1]['name']),sorted(targets,key=lambda x:x[1]['name'])
 
-def graph_after_removal(data, removed=None):
-    """Return a directed reachability graph after excluding ONE raw relationship record.
+def removal_ids(removed):
+    """Normalize one or several selected record IDs."""
+    values = removed if isinstance(removed, (list, tuple, set)) else [removed]
+    result = set()
+    for value in values:
+        try: result.add(int(value))
+        except (TypeError, ValueError): pass
+    return result
 
-    An edge (A,B) remains traversable if another permitted relationship from
-    A to B is still present. This is a graph-only simulation, never an AD edit.
-    """
-    if removed is None:
+
+def graph_after_removal(data, removed=None):
+    selected = removal_ids(removed)
+    if not selected:
         return data['graph']
-    try:
-        record_id = int(removed)
-    except (TypeError, ValueError):
-        return data['graph']
-    if not 0 <= record_id < len(data['edges']):
-        return data['graph']
-    record = data['edges'][record_id]
-    if record['relation'] not in TRAVERSABLE:
-        return data['graph']
-    a, b = record['source'], record['target']
     graph = data['graph'].copy()
-    other = any(e['source'] == a and e['target'] == b and e['relation'] in TRAVERSABLE and e['record_id'] != record_id
-                for e in data['edges'])
-    if not other and graph.has_edge(a, b):
-        graph.remove_edge(a, b)
+    affected = {(e['source'], e['target']) for e in data['edges']
+                if e['record_id'] in selected and e['relation'] in TRAVERSABLE}
+    supported = {(e['source'], e['target']) for e in data['edges']
+                 if e['record_id'] not in selected and e['relation'] in TRAVERSABLE}
+    graph.remove_edges_from(affected - supported)
     return graph
 
 

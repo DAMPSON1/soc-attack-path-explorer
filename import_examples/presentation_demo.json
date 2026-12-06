@@ -1,0 +1,124 @@
+{
+  "objects": [
+    {
+      "id": "D1",
+      "name": "EXAMPLE.LOCAL",
+      "type": "Domain",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "OU1",
+      "name": "Engineering",
+      "type": "Ou",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "U1",
+      "name": "Alice@EXAMPLE.LOCAL",
+      "type": "User",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "U2",
+      "name": "Bob@EXAMPLE.LOCAL",
+      "type": "User",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "U3",
+      "name": "Carol@EXAMPLE.LOCAL",
+      "type": "User",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "G1",
+      "name": "HELPDESK@EXAMPLE.LOCAL",
+      "type": "Group",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "G2",
+      "name": "DOMAIN ADMINS@EXAMPLE.LOCAL",
+      "type": "Group",
+      "domain": "EXAMPLE.LOCAL"
+    },
+    {
+      "id": "C1",
+      "name": "SERVER1.EXAMPLE.LOCAL",
+      "type": "Computer",
+      "domain": "EXAMPLE.LOCAL"
+    }
+  ],
+  "relationships": [
+    {
+      "source": "OU1",
+      "target": "D1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "U1",
+      "target": "OU1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "U2",
+      "target": "OU1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "U3",
+      "target": "OU1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "G1",
+      "target": "OU1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "G2",
+      "target": "D1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "C1",
+      "target": "OU1",
+      "type": "ContainedBy"
+    },
+    {
+      "source": "U1",
+      "target": "G1",
+      "type": "MemberOf"
+    },
+    {
+      "source": "U2",
+      "target": "G1",
+      "type": "MemberOf"
+    },
+    {
+      "source": "G1",
+      "target": "G2",
+      "type": "MemberOf"
+    },
+    {
+      "source": "U2",
+      "target": "G2",
+      "type": "MemberOf"
+    },
+    {
+      "source": "U3",
+      "target": "C1",
+      "type": "CanRDP"
+    },
+    {
+      "source": "G1",
+      "target": "G2",
+      "type": "GenericWrite"
+    },
+    {
+      "source": "G1",
+      "target": "G2",
+      "type": "WriteDacl"
+    }
+  ]
+}

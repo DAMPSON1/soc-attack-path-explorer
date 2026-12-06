@@ -5,7 +5,7 @@ import collections
 import networkx as nx
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from data_engine import analyze, graph_after_removal, TRAVERSABLE
+from data_engine import removal_ids, analyze, graph_after_removal, TRAVERSABLE
 
 
 
@@ -149,7 +149,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
             width=4.8 if emphasized else 1.5 if muted else 2.6
             records=[r for r in data['edges']
                      if r['source']==a and r['target']==b
-                     and (panel==1 or r['record_id']!=removed)]
+                     and (panel==1 or r['record_id'] not in removal_ids(removed))]
             description=f"{data['objects'].get(a,{}).get('name',a)} → {data['objects'].get(b,{}).get('name',b)}"
             description+='<br>'+'<br>'.join(f"{r['relation']} · record #{r['record_id']}" for r in records[:8])
             if len(records)>8:description+=f"<br>+{len(records)-8} more records"
@@ -174,11 +174,9 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
     # Mark the selected relationship record even when an alternative path keeps
     # reachability unchanged. A record removal is not always a graph-edge deletion.
     if removed is not None:
-        try:
-            record=data['edges'][int(removed)]
-        except (TypeError, ValueError, IndexError, KeyError):
-            record=None
-        if record:
+        selected = [e for e in data['edges'] if e['record_id'] in removal_ids(removed)]
+        pairs = {(e['source'], e['target']): e for e in selected}
+        for record in pairs.values():
             a,b=record['source'],record['target']
             still_present=graph_after_removal(data,removed).has_edge(a,b)
             if a in pos and b in pos:
@@ -189,8 +187,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         line=dict(color='#cb5353',width=4,dash='dash'),
                         customdata=['changed','changed'],
                         hovertemplate=(
-                            f"<b>Connection removed</b><br>{record['relation']} "
-                            f"· record #{record['record_id']} excluded<br>"
+                            '<b>Connection removed</b><br>'+', '.join(f"{e['relation']} · record #{e['record_id']}" for e in selected if (e['source'],e['target'])==(a,b))+' excluded<br>'
                             f"<b>Exposure:</b> {permission_impact_summary(record,[])}"
                             "<extra></extra>"),
                         showlegend=False),row=1,col=2)
@@ -198,7 +195,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                     remaining_records=[
                         e for e in data['edges']
                         if e['source']==a and e['target']==b
-                        and e['record_id']!=record['record_id']
+                        and e['record_id'] not in removal_ids(removed)
                         and e['relation'] in TRAVERSABLE
                     ]
                     record_lines=[
@@ -209,7 +206,7 @@ def comparison_figure(data,sources,target,removed=None,focus=None):
                         '<b>Connection remains</b><br>'
                         +f"{data['objects'].get(a,{}).get('name',a)} → "
                         +f"{data['objects'].get(b,{}).get('name',b)}<br>"
-                        +f"Excluded: {record['relation']} · record #{record['record_id']}<br>"
+                        +'Excluded: '+', '.join(f"{e['relation']} · record #{e['record_id']}" for e in selected if (e['source'],e['target'])==(a,b))+'<br>'
                         +'<b>Still supporting this connection:</b><br>'
                         +('<br>'.join(record_lines[:12]) if record_lines else 'Other records')
                         + (f"<br>+{len(record_lines)-12} more records" if len(record_lines)>12 else '')

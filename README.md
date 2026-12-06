@@ -20,7 +20,7 @@ records for inspection but are not treated as traversable permission paths.
 
 - **Attack-Path Network:** Explore directed relationships and inspect paths to selected targets.
 - **Reachability Matrix:** Compare account-to-target reachability and shortest path lengths.
-- **Relationship Simulation:** Select a relationship record and compare reachability before and after its removal.
+- **Relationship Simulation:** Select one or more relationship records and compare reachability before and after removal.
 - **Interactive Investigation:** Filter by domain and target, choose accounts, inspect nodes, highlight connections, and reset the view.
 - **Data Import:** Load the included sample or import compatible BloodHound ZIP and generic JSON datasets through the web interface.
 - **Alternative Visualizations:** Generate Parallel Coordinates and Sunburst charts for comparison.
@@ -76,3 +76,7 @@ See [README_LOCAL_TESTS.md](README_LOCAL_TESTS.md) for the testing workflow and 
 ## Project Objective
 
 The application supports three connected investigative tasks: **identify reachable privileged targets, explain the relationships that create those paths, and evaluate the effects of selected relationship changes.**
+
+## Presentation demo
+
+In Data Source, select **Use presentation demo** to load a small synthetic directory on either the hosted or local version. Select Alice and Bob and the Tier 0 Admins target to demonstrate shared paths and multiple-record simulation. The standalone Permission Dictionary includes 65 documented relationships, with two examples each.
