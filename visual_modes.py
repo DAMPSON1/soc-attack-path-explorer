@@ -162,13 +162,14 @@ def explore_overview(data,domain='ALL',max_hops=2,max_nodes=48):
     degree=lambda n:graph.in_degree(n)+graph.out_degree(n)
     hubs=sorted(eligible,key=lambda n:(-degree(n),objects.get(n,{}).get('name',n)))[:6]
     neighborhood=graph.to_undirected(as_view=True)
-    selected=list(hubs);seen=set(selected)
-    for hub in hubs:
-        for neighbor in sorted(neighborhood.neighbors(hub),key=lambda n:(-degree(n),objects.get(n,{}).get('name',n))):
-            if neighbor in eligible and neighbor not in seen:
-                selected.append(neighbor);seen.add(neighbor)
-            if len(selected)>=max_nodes:break
-        if len(selected)>=max_nodes:break
+    # Expand breadth-first from all hubs, one ring per selected hop.
+    selected=list(hubs[:max_nodes]);seen=set(selected);frontier=list(selected)
+    for _ in range(max_hops):
+        candidates={neighbor for hub in frontier for neighbor in neighborhood.neighbors(hub)
+                    if neighbor in eligible and neighbor not in seen}
+        frontier=sorted(candidates,key=lambda n:(-degree(n),objects.get(n,{}).get('name',n),str(n)))[:max_nodes-len(selected)]
+        selected.extend(frontier);seen.update(frontier)
+        if not frontier or len(selected)>=max_nodes:break
     chosen=set(selected)
     raw_pairs={}
     for e in data['edges']:
@@ -184,4 +185,4 @@ def explore_overview(data,domain='ALL',max_hops=2,max_nodes=48):
         if (e['source'],e['target']) in chosen_pairs:records[(e['source'],e['target'])].append(e)
     elements=make_elements(selected,edges,objects,sources=hubs[:1],labelled_nodes=set(hubs),edge_records=records)
     return elements,(f'Overall connection sample · {len(selected)} of {len(eligible)} eligible objects · '
-                     f'{len(edges)} displayed links · based on highly connected objects · not a complete network')
+                     f'{len(edges)} displayed links · up to {max_hops} steps from sampled hubs · not a complete network')

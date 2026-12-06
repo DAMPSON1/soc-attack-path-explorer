@@ -604,8 +604,8 @@ def explain_visualization_mode(mode):
     explanations={
      'paths':'ATTACK PATH — Selected accounts and selected target determine the visible routes. Graph layout changes the positions of these same nodes and edges; it does not change the underlying data.',
      'hierarchy':'AD HIERARCHY — Shows parent-child containment (Domain / OU / contained objects) for the chosen domain, not paths to a selected target. Account selection does not filter this organizational tree.',
-     'target':'TARGET-CENTERED — Selected focus shows the current investigated paths upstream of the target; Overall sample shows a bounded wider upstream neighborhood. Only sampled objects are drawn.',
-     'explore':'EXPLORATION — Selected focus shows neighbors of the first chosen account. Overall sample shows a bounded set of highly connected objects. This is context, not proof of an attack path.'
+     'target':'TARGET-CENTERED — Selected focus shows the current investigated paths upstream of the target; Overall sample shows a bounded wider upstream neighborhood. Max hops limits incoming directed distance; only sampled objects are drawn.',
+     'explore':'EXPLORATION — Selected focus shows neighbors of the first chosen account. Overall sample expands from up to six highly connected objects by the selected number of hops. Both scopes follow connections in either direction. This is context, not proof of an attack path.'
     }
     return mode!='paths', explanations.get(mode,'')
 
