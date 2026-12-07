@@ -62,7 +62,7 @@ def test_upload_and_application_callbacks():
             assert app.redraw(['U1'],'G2','preset',None,mode,'ALL',2,'focus')[0]
         assert app.matrix_figure('ALL',['U1','U2','U3'],None,'selected','G2','all').data
         with patch.object(app,'ctx',SimpleNamespace(triggered_id='reach-matrix')):
-            assert app.linked_select({'points':[{'customdata':'U2|||G2'}]},[],['U1'],'G2','matrix-view',None)==(['U2'],'G2','network-view')
+            assert app.linked_select({'points':[{'customdata':'U2|||G2'}]},[],['U1'],'G2','matrix-view',None)==(['U2'],['G2'],'network-view')
         options=app.record_choices('all','record #6',['U1','U2'],'G2','ALL',[3,4])
         assert {3,4,6} <= {x['value'] for x in options}
         with patch.object(app,'ctx',SimpleNamespace(triggered_id='restore-dataset')):

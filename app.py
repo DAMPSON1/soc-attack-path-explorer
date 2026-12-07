@@ -7,7 +7,6 @@ import dash_cytoscape as cyto
 import networkx as nx
 import plotly.graph_objects as go
 from data_engine import removal_ids, load_data, candidates, analyze, summary, graph_after_removal, structural_indicators, simulation_impact, TRAVERSABLE
-from community_views import overview as community_overview, extract as community_extract
 from visual_modes import containment_graph, hierarchy, target_radius, explore, explore_overview
 from simulation_views import comparison_figure, path_delta, permission_impact_summary
 from permission_guide import PERMISSIONS, catalog, entry, dataset_terms, SOURCES
@@ -19,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 DATA_ZIP = ROOT/'ad_sampledata.zip' if os.environ.get('SOC_CLOUD_MODE')=='1' else Path(os.environ.get('BLOODHOUND_ZIP', ROOT/'ad_sampledata.zip'))
 SOURCE_LABEL = 'Sample dataset' if DATA_ZIP.resolve()==(ROOT/'ad_sampledata.zip').resolve() else 'Imported dataset'
 BASE_DATA = load_data(ROOT/'ad_sampledata.zip')
-CLOUD = os.environ.get('SOC_CLOUD_MODE')=='1'
+CLOUD = os.environ.get('SOC_CLOUD_MODE')=='1' or os.environ.get('RENDER')=='true'
 # Dataset handles are kept on the local Python server; user-uploaded files are never exposed
 # as URLs, uploaded to a third party, or saved as permanent application assets.
 REGISTRY = {'sample': {'data':BASE_DATA, 'path':ROOT/'ad_sampledata.zip',
@@ -145,9 +144,15 @@ def name(id):
 def short(id):
  return name(id).split('@')[0][:18]
 
+def target_list(value):
+ return list(dict.fromkeys(value if isinstance(value,list) else [value] if value else []))
+
+def all_paths(data,sources,targets,removed=None):
+ return {(src,t):routes for t in target_list(targets) if t in data['graph'] for src,routes in analyze(data,sources,t,removed).items()}
+
 def layout_elements(paths, sources, target, mode, removed=None):
  DATA=active_data()
- active=set(sources)|({target} if target else set()); counts=collections.Counter(); edgepairs=set(); depths={}
+ targets=set(target_list(target)); active=set(sources)|targets; counts=collections.Counter(); edgepairs=set(); depths={}
  for src, ppaths in paths.items():
   for path in ppaths:
    active.update(path)
@@ -155,7 +160,8 @@ def layout_elements(paths, sources, target, mode, removed=None):
    edgepairs.update(zip(path,path[1:]))
    for depth,node in enumerate(path):depths[node]=min(depth,depths.get(node,depth))
  # Position paths by graph distance, but keep target on the far right.
- if target in active:depths[target]=max([d for n,d in depths.items() if n!=target],default=0)+1
+ last=max([d for n,d in depths.items() if n not in targets],default=0)+1
+ for t in targets:depths[t]=last
  groups=collections.defaultdict(list)
  for n in sorted(active,key=lambda v:(depths.get(v,0),short(v))): groups[depths.get(n,0)].append(n)
  width=900; height=420; stages=max(1,len(groups)-1)
@@ -167,10 +173,10 @@ def layout_elements(paths, sources, target, mode, removed=None):
  visible_names=collections.Counter(name(n).split('@')[0].upper() for n in active)
  elems=[]
  for id in sorted(active):
-  ob=DATA['objects'][id]; typ=ob['type']; shared=counts[id]>=2 and id not in sources and id!=target
+  ob=DATA['objects'][id]; typ=ob['type']; shared=counts[id]>=2 and id not in sources and id not in targets
   classes=['node']
   if id in sources: classes.append('source')
-  if id==target: classes.append('target')
+  if id in targets: classes.append('target')
   if shared: classes.append('shared')
   if id not in depths and id not in sources:classes.append('isolated')
   elems.append({'data':{'id':id,'label':(name(id).split('@')[0][:38]+('…' if len(name(id).split('@')[0])>38 else '')+('\n'+ob['domain'] if visible_names[name(id).split('@')[0].upper()]>1 and ob.get('domain') else '')),'full':name(id),'kind':typ,'domain':ob['domain'],'description':ob['description'],'shared':counts[id]},'position':coords[id],'classes':' '.join(classes)})
@@ -264,10 +270,10 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
     shown=picked[:MAX_COMPARE] if scope=='selected' else ordered[:MAX_COMPARE]
     eligible=[k for k,ob in active_extra_targets()
               if k in DATA['graph'] and (domain=='ALL' or ob['domain'].upper()==(domain or '').upper())]
-    if target and target in DATA['graph'] and target not in eligible:
-        eligible.insert(0,target)
+    for t in target_list(target):
+        if t in DATA['graph'] and t not in eligible:eligible.insert(0,t)
     if target_mode=='selected':
-        targets=[target] if target in DATA['graph'] else []
+        targets=[t for t in target_list(target) if t in DATA['graph']]
     else:
         targets=eligible
     if not shown or not targets:
@@ -301,8 +307,9 @@ def matrix_figure(domain, selected, removed=None, scope="selected", target=None,
     fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
         margin=dict(l=155,r=25,t=26,b=95),height=max(265,min(680,195+len(shown)*38)),
         width=max(390,180+len(targets)*118),font=dict(family='Arial',size=12,color='#28425d'))
-    if target in targets and target_mode!='selected':
-        index=targets.index(target)
+    for t in target_list(target):
+        if t not in targets or target_mode=='selected':continue
+        index=targets.index(t)
         fig.add_shape(type='rect',x0=index-.49,x1=index+.49,y0=-.48,y1=len(shown)-.52,
             line=dict(color='#ae603a',width=3),fillcolor='rgba(0,0,0,0)')
     return fig
@@ -395,7 +402,7 @@ def serve_layout():
    html.Aside(className='side',children=[
     card('01  Investigation scope',[
      field('Domain',dcc.Dropdown(id='domain',options=[{'label':'All domains','value':'ALL'}]+[{'label':d,'value':d} for d in sorted(DATA['domains'])],value='ALL',clearable=False)),
-     field('High-value target',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=TARGET,clearable=False)),
+     field('High-value targets',dcc.Dropdown(id='target',options=option(EXTRA_TARGETS),value=[TARGET] if TARGET else [],multi=True,placeholder='Select targets')),
      html.Div(dcc.Dropdown(id='accounts',options=option(USERS),value=DEFAULT,multi=True),style={'display':'none'})]),
     card('Select investigation accounts',[
      dcc.Input(id='account-search',type='search',placeholder='Search accounts…',className='account-search'),
@@ -406,14 +413,15 @@ def serve_layout():
     dcc.Tabs(id='main-view',value='network-view',className='view-tabs',children=[
      dcc.Tab(label='1 · Attack-path network',value='network-view',className='view-tab',selected_className='view-tab-selected',children=[
       html.Div(className='canvas-header',children=[
-        html.H3('Attack paths'),
+        html.H3(id='network-heading',children='Attack paths'),
         html.Div([html.Span('●',style={'color':'#397dcc'}),' User · ',
                   html.Span('●',style={'color':'#885bbf'}),' Group · ',
                   html.Span('■',style={'color':'#168e89'}),' Computer · ',
                   html.Span('●',style={'color':'#e45c59'}),' Target · ',
                   html.Span('━',style={'color':'#cd9746'}),' Review'],
                  className='legend')]),
-      html.Div([html.Button('Reset focus',id='clear-highlight',n_clicks=0,className='secondary-btn')],className='graph-quick-actions'),
+      field('Network view',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths','value':'paths'},{'label':'Target-centered exploration','value':'target'},{'label':'AD hierarchy tree','value':'hierarchy'}],value='paths',clearable=False)),
+      html.Div([html.Button('Reset focus',id='clear-highlight',n_clicks=0,className='secondary-btn'),html.Button('Investigate selected account',id='add-discovered',n_clicks=0,className='secondary-btn',style={'display':'none'})],className='graph-quick-actions'),
       html.Details([html.Summary('Graph appearance'),
         html.Div([
           html.Div([html.Label('Relationship labels',className='field-label'),
@@ -423,6 +431,11 @@ def serve_layout():
             dcc.Slider(id='node-size',min=20,max=70,step=2,value=34,
               marks={20:'Small',44:'Medium',70:'Large'},updatemode='drag')],className='graph-slider')
         ],className='graph-appearance-controls')],className='graph-settings-toggle'),
+      html.Div([field('Center target',dcc.Dropdown(id='center-target',clearable=False)),
+        field('Max hops',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False)),
+        field('Object type',dcc.Dropdown(id='radial-type',options=[{'label':v,'value':v} for v in ['All','User','Group','Computer','Domain','Ou','Gpo','Container']],value='All',clearable=False)),
+        field('Permission',dcc.Dropdown(id='radial-permission',options=[{'label':'All permissions','value':'All'}]+[{'label':v,'value':v} for v in sorted(TRAVERSABLE)],value='All',clearable=False))
+        ],id='radial-controls',className='network-display-grid',style={'display':'none'}),
       html.Div('ⓘ  Hover or click a connection for bundled permissions and record IDs · +N = extra types',
                className='network-hover-hint'),
       html.Div([
@@ -432,12 +445,13 @@ def serve_layout():
       html.Div(className='graph-footer',children=[html.Span(id='graph-caption')]),
       html.Details([html.Summary('Display options'),
        html.Div([
-        field('Visualization mode',dcc.Dropdown(id='viz-mode',options=[{'label':'Attack paths (original)','value':'paths'},{'label':'AD hierarchy tree','value':'hierarchy'},{'label':'Target-centered radial','value':'target'}],value='paths',clearable=False)),
+        
         field('Graph layout (attack paths only)',dcc.Dropdown(id='graph-layout',options=[{'label':'Path layers (recommended)','value':'preset'},{'label':'Force-directed (CoSE)','value':'cose'},{'label':'Circular','value':'circle'},{'label':'Breadth-first','value':'breadthfirst'}],value='preset',clearable=False)),
-        field('Graph scope (radial)',dcc.RadioItems(id='graph-scope',value='focus',inline=True,
+        field('Exploration scope',dcc.RadioItems(id='graph-scope',value='overall',inline=True,
             options=[{'label':' Selected focus','value':'focus'},
-                     {'label':' Overall sample','value':'overall'}])),
-        field('Max hops (radial)',dcc.Dropdown(id='max-hops',options=[{'label':str(n),'value':n} for n in (1,2,3,4)],value=2,clearable=False))
+                     {'label':' All connected objects','value':'overall'}])),
+        
+        
        ],className='network-display-grid'),
        html.Details([html.Summary('How this view works'),html.Div(id='mode-explanation',className='hint')],className='network-mode-help')
       ],className='network-display-toolbar'),
@@ -449,7 +463,7 @@ def serve_layout():
        html.Div(id='matrix-selection-summary',style={'display':'none'}),
        html.Div([
          html.Div([html.Label('Accounts',className='field-label'),dcc.RadioItems(id='matrix-scope',options=[{'label':' Selected accounts','value':'selected'},{'label':' Compare more accounts','value':'overview'}],value='selected',inline=True)],className='matrix-control-group'),
-         html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected target','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
+         html.Div([html.Label('Targets',className='field-label'),dcc.RadioItems(id='matrix-target-mode',options=[{'label':' Selected targets','value':'selected'},{'label':' Compare all targets','value':'all'}],value='selected',inline=True)],className='matrix-control-group')
        ],className='matrix-controls'),
        html.Div(dcc.Graph(id='reach-matrix',config={'displayModeBar':False,'responsive':False}),className='matrix-scroll')])
      ]),
@@ -489,28 +503,6 @@ def serve_layout():
          className='simulation-detail-toggle')
      ])
      ]),
-     dcc.Tab(label='4 · Community exploration',value='community-view',className='view-tab',selected_className='view-tab-selected',children=[
-      html.Div(className='tab-content',children=[
-       html.H3('Discover connected communities'),
-       html.P('Each circle represents a community detected from modeled directory connections. Size represents members; arrows and numbers show directed connections between communities. Select a circle or use the list to extract a community.'),
-       html.Div(id='community-caption',className='hint'),
-       cyto.Cytoscape(id='community-overview',elements=[],layout={'name':'cose','animate':False,'fit':True,'padding':35},style={'height':'380px','width':'100%'},stylesheet=[
-        {'selector':'node','style':{'background-color':'data(color)','width':'data(size)','height':'data(size)','label':'data(label)','font-size':12,'text-valign':'center','color':'#fff','text-outline-color':'#334155','text-outline-width':1}},
-        {'selector':'edge','style':{'width':'data(weight)','line-color':'#94a3b8','target-arrow-color':'#94a3b8','target-arrow-shape':'triangle','curve-style':'bezier','label':'data(label)','font-size':10}}]),
-       field('Extract community',dcc.Dropdown(id='community-select',clearable=False)),
-       field('Context beyond extracted members (hops)',dcc.Dropdown(id='community-hops',options=[{'label':str(n),'value':n} for n in range(5)],value=0,clearable=False)),
-       html.H3('Extracted relationships'),html.Div(id='community-detail-caption',className='hint'),
-       cyto.Cytoscape(id='community-detail',elements=[],layout={'name':'cose','animate':False,'fit':True,'padding':35},style={'height':'480px','width':'100%'},stylesheet=[
-        {'selector':'node','style':{'background-color':'data(color)','label':'data(label)','width':30,'height':30,'font-size':11,'text-valign':'bottom','text-wrap':'wrap','text-max-width':115}},
-        {'selector':'node[connector > 0]','style':{'border-width':3,'border-color':'#e09b32'}},
-        {'selector':'edge','style':{'line-color':'#aab7c4','width':2,'target-arrow-shape':'triangle','target-arrow-color':'#aab7c4','curve-style':'bezier'}},
-        {'selector':'edge[cross = 1]','style':{'line-color':'#d58a35','target-arrow-color':'#d58a35','width':3}}]),
-       html.Div('Color = community · Amber outline = connects to another community · Amber line = cross-community relationship',className='hint'),
-       html.Div(id='community-evidence',className='hint'),
-       html.H4('Cross-community connectors'),html.Div(id='community-connectors'),
-       field('Investigate a member account',dcc.Dropdown(id='community-account',clearable=True,placeholder='Select an account')),
-       html.Button('Investigate paths to selected target',id='community-investigate',n_clicks=0,className='primary-btn')
-      ])]),
     ]),
    ]),
    html.Aside(className='right',children=[
@@ -605,15 +597,15 @@ def filter_domain(domain):
  if not domain or domain=='ALL':return option(USERS),option(EXTRA_TARGETS)
  return option([(k,o) for k,o in USERS if o['domain'].upper()==domain.upper()]),option([(k,o) for k,o in EXTRA_TARGETS if o['domain'].upper()==domain.upper()])
 
-@app.callback(Output('graph-layout','disabled'),Output('mode-explanation','children'),Input('viz-mode','value'))
+@app.callback(Output('graph-layout','disabled'),Output('mode-explanation','children'),Output('radial-controls','style'),Output('network-heading','children'),Input('viz-mode','value'))
 def explain_visualization_mode(mode):
     explanations={
      'paths':'ATTACK PATH — Selected accounts and selected target determine the visible routes. Graph layout changes the positions of these same nodes and edges; it does not change the underlying data.',
      'hierarchy':'AD HIERARCHY — Shows parent-child containment (Domain / OU / contained objects) for the chosen domain, not paths to a selected target. Account selection does not filter this organizational tree.',
-     'target':'TARGET-CENTERED — Selected focus shows the current investigated paths upstream of the target; Overall sample shows a bounded wider upstream neighborhood. Max hops limits incoming directed distance; only sampled objects are drawn.',
-     'explore':'EXPLORATION — Selected focus shows neighbors of the first chosen account. Overall sample expands from up to six highly connected objects by the selected number of hops. Both scopes follow connections in either direction. This is context, not proof of an attack path.'
+     'target':'TARGET-CENTERED — Selected focus shows the current investigated paths upstream of the target; All connected objects shows a bounded wider upstream neighborhood. Max hops limits incoming directed distance; only sampled objects are drawn.',
+     'explore':'EXPLORATION — Selected focus shows neighbors of the first chosen account. All connected objects expands from up to six highly connected objects by the selected number of hops. Both scopes follow connections in either direction. This is context, not proof of an attack path.'
     }
-    return mode!='paths', explanations.get(mode,'')
+    return mode!='paths', explanations.get(mode,''), {'display':'grid'} if mode=='target' else {'display':'none'}, {'paths':'Attack paths','target':'Target-centered exploration','hierarchy':'Active Directory hierarchy'}.get(mode,'Network')
 
 @app.callback(Output('reach-matrix','figure'),Input('domain','value'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'),Input('matrix-scope','value'),Input('matrix-target-mode','value'))
 def update_comparisons(domain,sources,target,removed,scope,target_mode):
@@ -621,33 +613,22 @@ def update_comparisons(domain,sources,target,removed,scope,target_mode):
 
 @app.callback(Output('matrix-selection-summary','children'),Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
 def describe_selection(sources,target,removed):
-    sources=(sources or [])[:5]
-    if not sources or not target:
-        return 'Choose at least one starting account and a target to see reachability.'
-    data=active_data()
-    graph=graph_after_removal(data,removed)
-    flags=[]
-    for src in sources:
-        if src not in graph or target not in graph:
-            flags.append(html.Span(f'{short(src)}: not reachable',className='reach-chip unreachable'))
-        elif nx.has_path(graph,src,target):
-            steps=nx.shortest_path_length(graph,src,target)
-            flags.append(html.Span(f'{short(src)}: {steps} hop'+('s' if steps!=1 else ''),className='reach-chip reachable'))
-        else:
-            flags.append(html.Span(f'{short(src)}: not reachable',className='reach-chip unreachable'))
-    return [html.Strong('To '+short(target)+' · '),*flags]
+    graph=graph_after_removal(active_data(),removed)
+    return [html.Span(f'{short(src)} → {name(t)}: '+(str(nx.shortest_path_length(graph,src,t))+' hops' if src in graph and t in graph and nx.has_path(graph,src,t) else 'No route')) for src in (sources or [])[:5] for t in target_list(target)]
 
 @app.callback(Output('sim-route','options'),Output('sim-route','value'),
               Input('accounts','value'),Input('target','value'),Input('removed-store','data'))
 def select_simulation_route(sources,target,removed):
     if not target or not sources:
         return [],None
-    paths=analyze(active_data(),(sources or [])[:5],target,removed)
+    paths=all_paths(active_data(),(sources or [])[:5],target,removed)
     options=[]
-    for src, routes in paths.items():
+    for (src,t), routes in paths.items():
         for index,path in enumerate(routes):
-            options.append({'label':f"{short(src)} · Route {index+1} · {len(path)-1} hops",
-                            'value':f"{src}|||{index}"})
+            options.append({'label':f"{short(src)} → {name(t)} · Route {index+1} · {len(path)-1} hops",
+                            'value':f"{t}|||{src}|||{index}"})
+    for t in target_list(target):
+        if not any(o['value'].startswith(t+'|||') for o in options):options.append({'label':name(t)+' · No remaining route','value':t+'||||||0'})
     return options,options[0]['value'] if options else None
 
 
@@ -663,13 +644,19 @@ def select_simulation_route(sources,target,removed):
 def update_simulation_comparison(sources,target,removed,focus):
     data=active_data()
     sources=list(dict.fromkeys(sources or []))[:5]
-    fig=comparison_figure(data,sources,target,removed,focus) if removed is not None else go.Figure()
+    targets=target_list(target)
+    focus_target=targets[0] if targets else None
+    if focus and focus.count('|||')==2:
+        t,focus=focus.split('|||',1)
+        if t in targets:focus_target=t
+    fig=comparison_figure(data,sources,focus_target,removed,focus) if removed is not None else go.Figure()
+    if removed is not None and focus_target:fig.update_layout(title_text='Paths to '+name(focus_target))
     if removed is None:
         fig.add_annotation(text='Choose a relationship above and select Simulate removal',
                            showarrow=False,font=dict(size=17,color='#4e6680'))
         fig.update_layout(template='plotly_white',height=260,margin=dict(l=15,r=15,t=15,b=15),
                           xaxis=dict(visible=False),yaxis=dict(visible=False))
-    results=path_delta(data,sources,target,removed)
+    results=[dict(row,target=t) for t in targets for row in path_delta(data,sources,t,removed)]
     if not results:
         return fig,html.P('Select an account and target.'),[],[],{'display':'none'},{'display':'none'},{'display':'none'}
     rows=[]
@@ -679,7 +666,7 @@ def update_simulation_comparison(sources,target,removed,focus):
                'Still reachable' if item['after'] else 'Not reachable')
         before=f"{item['before_hops']} hops" if item['before'] else 'No route'
         after=f"{item['after_hops']} hops" if item['after'] else 'No route'
-        rows.append(html.Tr([html.Td(short(item['source'])),
+        rows.append(html.Tr([html.Td(name(item['source'])),html.Td(name(item['target'])),
            html.Td(before),html.Td(after),html.Td(state)]))
     if removed is None:
         cards=[]
@@ -694,8 +681,8 @@ def update_simulation_comparison(sources,target,removed,focus):
                    and (e['source'],e['target']) in pairs and e['relation'] in TRAVERSABLE]
         before_count=sum(x['before'] for x in results)
         after_count=sum(x['after'] for x in results)
-        before_routes=analyze(data,sources,target,None,max_paths=3) if target else {}
-        after_routes=analyze(data,sources,target,removed,max_paths=3) if target else {}
+        before_routes=all_paths(data,sources,target,None)
+        after_routes=all_paths(data,sources,target,removed)
         changed_routes=before_routes!=after_routes
         if before_count>0 and after_count==0:
             outcome='Access interrupted'
@@ -733,7 +720,7 @@ def update_simulation_comparison(sources,target,removed,focus):
             html.Span(outcome,className='simulation-verdict-title'),
             html.Span('◆ '+capability_note if remaining else '✕ Connection(s) removed',
                       className='verdict-capability'),
-            html.Span(f'{before_count} → {after_count} · {len(selected)} record(s) · {impact_note}',
+            html.Span(f'{before_count} → {after_count} reachable pairs · {len(selected)} record(s) · {impact_note}',
                       className='verdict-reachability',title=reachability_note)
           ],className='simulation-verdict visual-verdict impact-'+tone)]
 
@@ -752,14 +739,14 @@ def update_simulation_comparison(sources,target,removed,focus):
             html.Span(now,className='delta-dot'+(' '+tone if item['after'] else ' absent')),
             html.Span(outcome,className='delta-result')
           ],className='delta-row delta-'+tone))
-    details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Before'),
+    details=[html.Table([html.Thead(html.Tr([html.Th('Account'),html.Th('Target'),html.Th('Before'),
                 html.Th('After'),html.Th('Result')])),html.Tbody(rows)],className='comparison-table'),
              html.P('Only selected routes are drawn; reachability uses the complete modeled graph.',className='hint')]
     shown=removed is not None
     has_routes=any(x['after'] for x in results)
     # The account-by-account breakdown belongs in the existing expandable details.
     # Showing it alongside the visual repeats the same reachability result.
-    return fig,details,cards,[],({'display':'block'} if shown and has_routes else {'display':'none'}),({'display':'flex'} if shown else {'display':'none'}),{'display':'none'}
+    return fig,details,cards,[],({'display':'block'} if shown and bool(targets) else {'display':'none'}),({'display':'flex'} if shown else {'display':'none'}),{'display':'none'}
 
 @app.callback(Output('account-button-grid','children'), Input('domain','value'), Input('accounts','value'), Input('account-search','value'))
 def account_button_view(domain, selected, query):
@@ -798,7 +785,7 @@ def account_button_view(domain, selected, query):
  State('accounts','value'),State('target','value'),State('main-view','value'),State('removed-store','data'),prevent_initial_call=True)
 def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed):
     # Clicking a reachable matrix cell opens the corresponding account-to-target network.
-    if isinstance(ctx.triggered_id,dict) and ctx.triggered_id.get('type')=='account-chip':
+    if isinstance(ctx.triggered_id,dict) and ctx.triggered_id.get('type')=='account-chip' and ctx.triggered[0].get('value'):
         uid=ctx.triggered_id['account']
         current=list(accounts or [])
         if uid in current:
@@ -809,34 +796,36 @@ def linked_select(matrix_click,chip_clicks,accounts,target,current_view,removed)
         if isinstance(item,str) and '|||' in item:
             uid,tid=item.split('|||',1)
             # Unreachable cells have no attack path to display.
-            if not nx.has_path(graph_after_removal(active_data(),removed),uid,tid):
+            graph=graph_after_removal(active_data(),removed)
+            if uid not in graph or tid not in graph or not nx.has_path(graph,uid,tid):
                 return dash.no_update,dash.no_update,dash.no_update
-            return [uid],tid,'network-view'
+            return [uid],[tid],'network-view'
     return dash.no_update,dash.no_update,dash.no_update
 
-@app.callback(Output('community-overview','elements'),Output('community-select','options'),Output('community-select','value'),Output('community-caption','children'),Input('domain','value'),Input('community-overview','tapNodeData'))
-def update_community_overview(domain,tapped):
-    elements,options,caption=community_overview(active_data(),domain or 'ALL')
-    valid={o['value'] for o in options}
-    value=tapped.get('id') if ctx.triggered_id=='community-overview' and tapped else None
-    return elements,options,value if value in valid else (options[0]['value'] if options else None),caption
+@app.callback(Output('viz-mode','value',allow_duplicate=True),Input('reach-matrix','clickData'),State('removed-store','data'),prevent_initial_call=True)
+def matrix_path_mode(click,removed):
+    if click:
+        cell=click['points'][0].get('customdata')
+        if isinstance(cell,str) and '|||' in cell:
+            src,t=cell.split('|||',1)
+            graph=graph_after_removal(active_data(),removed)
+            if src in graph and t in graph and nx.has_path(graph,src,t):return 'paths'
+    return dash.no_update
 
-@app.callback(Output('community-detail','elements'),Output('community-account','options'),Output('community-connectors','children'),Output('community-detail-caption','children'),Output('community-account','value'),Input('domain','value'),Input('community-select','value'),Input('community-hops','value'))
-def update_community_detail(domain,selected,hops):
-    elements,users,rows,caption=community_extract(active_data(),domain or 'ALL',selected,hops)
-    return elements,users,html.Ul([html.Li(f'{name} · {count} other communities · {degree} neighbors') for name,count,degree in rows[:15]]) if rows else 'No cross-community connectors.',caption,None
+@app.callback(Output('center-target','options'),Output('center-target','value'),Input('target','value'),State('center-target','value'))
+def center_options(target,current):
+    targets=target_list(target)
+    return [{'label':name(t),'value':t} for t in targets], current if current in targets else (targets[0] if targets else None)
 
-@app.callback(Output('community-evidence','children'),Input('community-detail','tapNodeData'),Input('community-detail','tapEdgeData'))
-def community_evidence(node,edge):
-    if ctx.triggered_prop_ids and 'community-detail.tapEdgeData' in ctx.triggered_prop_ids and edge:
-        return f"Relationship records: "+', '.join(f"{r['relation']} #{r['record_id']}" for r in edge.get('record_details',[]))
-    if node:return f"{node.get('full')} · {node.get('kind')} · Community {node.get('community')} · connects to {node.get('connector',0)} other communities"
-    return 'Click a member or relationship for details.'
+@app.callback(Output('add-discovered','style'),Input('node-focus-store','data'),Input('viz-mode','value'))
+def discovered_button(focus,mode):
+    return {'display':'inline-block'} if mode=='target' and focus in {i for i,_ in active_users()} else {'display':'none'}
 
-@app.callback(Output('accounts','value',allow_duplicate=True),Output('main-view','value',allow_duplicate=True),Output('viz-mode','value',allow_duplicate=True),Input('community-investigate','n_clicks'),State('community-account','value'),prevent_initial_call=True)
-def investigate_community_member(clicks,account):
-    if clicks and account in {uid for uid,_ in active_users()}:return [account],'network-view','paths'
-    return dash.no_update,dash.no_update,dash.no_update
+@app.callback(Output('accounts','value',allow_duplicate=True),Output('viz-mode','value',allow_duplicate=True),Input('add-discovered','n_clicks'),State('node-focus-store','data'),State('accounts','value'),prevent_initial_call=True)
+def add_discovered(clicks,focus,accounts):
+    if clicks and focus in {i for i,_ in active_users()}:
+        return list(dict.fromkeys([focus]+(accounts or [])))[:5],'paths'
+    return dash.no_update,dash.no_update
 
 @app.callback(Output('remove','disabled'),Input('remove-edge','value'))
 def simulation_button_disabled(record_id):
@@ -857,7 +846,7 @@ def change_removed(_a,_b,_accounts,_target,edge):
 def record_choices(mode,query,sources,target,domain,chosen):
     data=active_data()
     if mode!='all':
-        baseline=analyze(data,(sources or [])[:5],target,None) if target else {}
+        baseline=all_paths(data,(sources or [])[:5],target,None)
         return simulation_record_options(data,baseline,short,max_records=220)
     term=(query or '').strip().casefold().lstrip('#')
     if not term:
@@ -893,24 +882,26 @@ def clear_invalid_record(options,value):
     return [v for v in (value or []) if v in valid] if isinstance(value,list) else (value if value in valid else None)
 
 @app.callback(Output('network','elements'),Output('network','layout'),Output('analysis','children'),Output('walkthrough','children'),Output('reached','children'),Output('graph-caption','children'),Output('sim-status','children'),Input('accounts','value'),Input('target','value'),Input('graph-layout','value'),Input('removed-store','data'),Input('viz-mode','value'),Input('domain','value'),Input('max-hops','value'),
- Input('graph-scope','value'))
-def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='focus'):
+ Input('graph-scope','value'),Input('center-target','value'),Input('radial-type','value'),Input('radial-permission','value'))
+def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='overall',center=None,object_type='All',permission='All'):
  DATA=active_data()
  ORG_GRAPH=active_org_graph()
  USER_IDS,TARGET_IDS=active_ids()
  sources=(sources or [])[:5]
- paths=analyze(DATA,sources,target,removed) if target else {}
+ paths=all_paths(DATA,sources,target,removed)
+ targets=target_list(target)
+ center=center if center in targets else (targets[0] if targets else None)
  elements,usage=layout_elements(paths,sources,target,chosen,removed)
  if mode=='hierarchy':
   elements,caption_override=hierarchy(DATA,ORG_GRAPH,domain)
  elif mode=='target':
   if graph_scope=='overall':
-   elements,caption_override=target_radius(DATA,target,domain,hops)
+   elements,caption_override=target_radius(DATA,center,domain,hops,object_type=object_type,permission=permission,removed=removed)
   else:
-   focus_nodes={target} if target else set()
+   focus_nodes={center} if center else set()
    for routes in paths.values():
     for route in routes: focus_nodes.update(route)
-   elements,caption_override=target_radius(DATA,target,domain,hops,allowed_nodes=focus_nodes)
+   elements,caption_override=target_radius(DATA,center,domain,hops,allowed_nodes=focus_nodes,object_type=object_type,permission=permission,removed=removed)
  elif mode=='explore':
   if graph_scope=='overall':
    elements,caption_override=explore_overview(DATA,domain,hops)
@@ -924,8 +915,8 @@ def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='focus'):
 
  reachable=sum(bool(pp) for pp in paths.values())
  cards=[];steps=[]
- for src,ps in paths.items():
-  cards.append(html.Div([html.B(short(src)),html.Span((f'{len(ps)} routes · shortest {len(ps[0])-1} links') if ps else 'No displayed route')],className='path-item'))
+ for (src,t),ps in paths.items():
+  cards.append(html.Div([html.B(short(src)+' → '+name(t)),html.Span((f'{len(ps)} routes · shortest {len(ps[0])-1} links') if ps else 'No displayed route')],className='path-item'))
   if ps:
    chain=ps[0]
    step_items=[]
@@ -934,8 +925,8 @@ def redraw(sources,target,chosen,removed,mode,domain,hops,graph_scope='focus'):
     else:
      edge=selected_links.get((chain[i-1],n),'Relationship')
      step_items.append(html.Li([html.B(short(n)),html.Small(f'Via {edge} · {GUIDE.get(edge,(edge,"Review this relationship."))[1]}')]))
-   steps.append(html.Div([html.H4(short(src)),html.Ol(step_items,className='steps')],className='walk-group'))
- stats=f'{reachable}/{len(sources)}'
+   steps.append(html.Div([html.H4(short(src)+' → '+name(t)),html.Ol(step_items,className='steps')],className='walk-group'))
+ stats=f'{reachable}/{len(sources)*len(targets)}'
  caption=caption_override or f'{len([e for e in elements if "source" not in e["data"]])} displayed nodes · {len(displayed_links)} displayed connections · {sum(v>1 for v in usage.values())} shared intermediate nodes'
  impact=simulation_impact(DATA,USER_IDS,TARGET_IDS,removed)
  if removed is not None:
@@ -1009,6 +1000,15 @@ def highlight_neighbors(focus,elements,label_size,node_size):
         d=item.get('data',{})
         if 'source' in d and (d['source']==focus or d['target']==focus):
             neighbors.update((d['source'],d['target']));adjacent_edges.add(d['id'])
+    centers=[e['data']['id'] for e in elements or [] if e.get('data',{}).get('radial_center')]
+    if centers:
+        graph=nx.DiGraph()
+        graph.add_nodes_from(e['data']['id'] for e in elements or [] if 'source' not in e['data'])
+        graph.add_edges_from((e['data']['source'],e['data']['target']) for e in elements or [] if 'source' in e['data'])
+        if focus in graph and nx.has_path(graph,focus,centers[0]):
+            path=nx.shortest_path(graph,focus,centers[0]);neighbors=set(path)
+            pairs=set(zip(path,path[1:]))
+            adjacent_edges={e['data']['id'] for e in elements if 'source' in e['data'] and (e['data']['source'],e['data']['target']) in pairs}
     extras=[]
     for elem in elements or []:
         d=elem.get('data',{});eid=d.get('id')
@@ -1087,7 +1087,8 @@ def edge_hover_card(hover_edge,tap_edge,hover_node,tap_node):
 
 @app.callback(Output('details','children'),Input('network','mouseoverNodeData'),Input('network','mouseoverEdgeData'),Input('network','tapNodeData'),Input('network','tapEdgeData'))
 def details(node,edge,tap,tap_edge):
- d = tap_edge if ctx.triggered_id=='network.tapEdgeData' else edge if ctx.triggered_id=='network.mouseoverEdgeData' else tap if ctx.triggered_id=='network.tapNodeData' else node
+ prop=next(iter(ctx.triggered_prop_ids),'')
+ d = tap_edge if prop=='network.tapEdgeData' else edge if prop=='network.mouseoverEdgeData' else tap if prop=='network.tapNodeData' else node
  if not d:d=tap_edge or tap or edge or node
  if not d:return 'Hover over a circle or link to see what it represents.'
  if 'relation' in d:
@@ -1107,7 +1108,7 @@ def details(node,edge,tap,tap_edge):
           html.Div([html.B('To: '),short(d['target'])]),
           html.Div(items,className='relationship-records'),
           html.P('Amber marks a permission for review.',className='hint')]
- return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
+ return [html.Div(d.get('kind','OBJECT').upper(),className='kicker'),html.H3(d.get('full',d.get('label',''))),html.P('Domain: '+str(d.get('domain',''))),html.P(d.get('description') or 'No description provided in the loaded dataset.'),html.Div(f"{d['hop']} hops to center" if 'hop' in d else f"Used by {d.get('shared',0)} displayed path(s)",className='info-pill')]
 
 def _check_simulation_at_startup():
     from simulation_qa import verify_simulation

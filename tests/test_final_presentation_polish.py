@@ -87,7 +87,7 @@ class FinalPresentationChecks(unittest.TestCase):
                 self.assertLessEqual(len(nodes),48)
                 self.assertLessEqual(len(edges),70)
                 self.assertLessEqual(sum(bool(e['data'].get('label')) for e in nodes),13)
-                self.assertIn('sampled objects',caption)
+                self.assertIn('objects',caption)
                 self.assertIn('hover',caption.lower())
                 self.assertTrue(edges)
                 for e in edges:

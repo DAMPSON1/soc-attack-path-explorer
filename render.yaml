@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: soc-attack-path-explorer
+    name: identity-relationship-attack-path-explorer
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

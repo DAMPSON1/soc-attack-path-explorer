@@ -77,5 +77,8 @@ See [README_LOCAL_TESTS.md](README_LOCAL_TESTS.md) for the testing workflow and 
 
 The application supports three connected investigative tasks: **identify reachable privileged targets, explain the relationships that create those paths, and evaluate the effects of selected relationship changes.**
 
-## Community exploration
-Use tab 4 to discover Louvain communities across modeled directory connections. The overview aggregates directed links between communities. Select a community to extract its members, inspect connectors, expand context by hops, and investigate a member against the selected target. The bundled BloodHound data is the presentation dataset.
+## Target-centered exploration
+In the network tab, choose Target-centered exploration. Select one center from the investigation targets, set the maximum hops, and filter by object type or permission. Click any displayed object to highlight a route to the center. Select Investigate selected account to add a discovered user to the investigation.
+
+## Multiple targets
+Select multiple high-value targets in Investigation scope. The network combines their paths, the matrix compares account-target pairs, and simulation summarizes changes across the selected pairs. Select a route to examine the corresponding target-specific comparison.

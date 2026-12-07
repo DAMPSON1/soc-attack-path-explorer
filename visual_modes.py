@@ -64,57 +64,56 @@ def hierarchy(data, organizational, domain='ALL', max_nodes=85):
     return make_elements(selected,edges,objs),f'AD containment tree · {len(selected)} objects · {len(edges)} explicit containment links (limited to {max_nodes} objects)'
 
 
-def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48,allowed_nodes=None):
-    graph=data['graph'];objs=data['objects']
-    if not target or target not in graph:return [],'Choose a valid target'
+def target_radius(data,target,domain='ALL',max_hops=3,max_nodes=48,allowed_nodes=None,object_type='All',permission='All',removed=None):
+    from data_engine import graph_after_removal, removal_ids, TRAVERSABLE
+    graph=graph_after_removal(data,removed);objs=data['objects']
+    if not target or target not in graph:return [],'Choose a center target'
     incoming=nx.single_source_shortest_path_length(graph.reverse(copy=False),target,cutoff=max_hops)
-    nodes=sorted(incoming,key=lambda n:(incoming[n],objs.get(n,{}).get('name',n)))
-    if domain!='ALL': nodes=[n for n in nodes if n==target or objs.get(n,{}).get('domain','').upper()==domain.upper()]
-    if allowed_nodes is not None:nodes=[n for n in nodes if n in allowed_nodes or n==target]
-    nodes=nodes[:max_nodes];selected=set(nodes)
-    edge_lookup={}
-    for edge in data['edges']:
-        a,b=edge['source'],edge['target']
-        if a in selected and b in selected and graph.has_edge(a,b):edge_lookup.setdefault((a,b),edge['relation'])
-    # Retain connections that step toward the target before contextual cross-links.
-    ranked=sorted(edge_lookup.items(),key=lambda item:(
-        0 if incoming[item[0][0]]==incoming[item[0][1]]+1 else 1,
-        incoming[item[0][0]]+incoming[item[0][1]],
-        str(item[0])))
-    # Include one shortest-path parent edge for each sampled upstream node.
-    required=[]
-    for node in nodes:
-        if node==target:continue
-        options=[((a,b),rel) for (a,b),rel in ranked
-                 if a==node and incoming[b]==incoming[node]-1]
-        if options:required.append(options[0])
-    required_pairs={pair for pair,_ in required}
-    edges=[(a,b,rel) for (a,b),rel in required]
-    edges.extend((a,b,rel) for (a,b),rel in ranked
-                 if (a,b) not in required_pairs) 
-    edges=edges[:max(70,len(required))]
-    labelled={target}|{n for n in nodes if incoming[n]==1 and n!=target}
-    if len(labelled)>13: labelled={target}|set(sorted(labelled-{target},key=lambda n:objs[n]['name'])[:12])
-    record_map=defaultdict(list);pairs={(a,b) for a,b,_ in edges}
-    for record in data['edges']:
-        if (record['source'],record['target']) in pairs:
-            record_map[(record['source'],record['target'])].append(record)
-    elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled,edge_records=record_map)
-    # Place the chosen target at the center, with the upstream objects in hop rings.
+    records=defaultdict(list)
+    for e in data['edges']:
+        if e['record_id'] not in removal_ids(removed) and e['relation'] in TRAVERSABLE:
+            records[e['source'],e['target']].append(e)
+    eligible=[]
+    for n in incoming:
+        if n==target:continue
+        if domain!='ALL' and objs[n].get('domain','').upper()!=domain.upper():continue
+        if allowed_nodes is not None and n not in allowed_nodes:continue
+        if object_type!='All' and objs[n].get('type')!=object_type:continue
+        if permission!='All' and not any(e['relation']==permission for b in graph.successors(n) for e in records[n,b]):continue
+        eligible.append(n)
+    # Allocate space across hop rings, preserving the shortest route for each chosen object.
     rings=defaultdict(list)
-    for ident in nodes:rings[incoming[ident]].append(ident)
+    for n in sorted(eligible,key=lambda n:(incoming[n],objs[n].get('type')!='User',objs[n]['name'])):rings[incoming[n]].append(n)
+    selected={target};required=set()
+    for rank in range(max((len(v) for v in rings.values()),default=0)):
+        for hop in sorted(rings):
+            if rank>=len(rings[hop]):continue
+            n=rings[hop][rank];route=nx.shortest_path(graph,n,target)
+            if len(selected|set(route))>max_nodes:continue
+            selected.update(route);required.update(zip(route,route[1:]))
+        if len(selected)>=max_nodes:break
+    pairs=list(sorted(required))
+    pairs.extend((a,b) for a,b in sorted(graph.edges()) if a in selected and b in selected and (a,b) not in required)
+    pairs=pairs[:max(70,len(required))]
+    edges=[(a,b,records[a,b][0]['relation']) for a,b in pairs if records[a,b]]
+    nodes=sorted(selected,key=lambda n:(incoming[n],objs[n]['name']))
+    labelled={target}|set(nodes[1:13])
+    elements=make_elements(nodes,edges,objs,target=target,labelled_nodes=labelled,edge_records=records)
+    visible_rings=defaultdict(list)
+    for n in nodes:visible_rings[incoming[n]].append(n)
     coords={target:{'x':500,'y':360}}
-    for hop,members in rings.items():
-        if hop==0:continue
-        radius=hop*145
-        for j,ident in enumerate(members):
+    for hop,members in visible_rings.items():
+        if not hop:continue
+        radius=hop*155
+        for j,n in enumerate(members):
             angle=2*math.pi*j/len(members)-math.pi/2
-            coords[ident]={'x':500+radius*math.cos(angle),'y':360+radius*math.sin(angle)}
-    for element in elements:
-        ident=element['data'].get('id')
-        if 'source' not in element['data'] and ident in coords:element['position']=coords[ident]
-    return elements,f'Target-centered graph · {len(nodes)} sampled objects · {len(edges)} displayed directed links · up to {max_hops} hops · hover for full identities'
-
+            coords[n]={'x':500+radius*math.cos(angle),'y':360+radius*math.sin(angle)}
+    for item in elements:
+        d=item['data']
+        if 'source' not in d:
+            item['position']=coords[d['id']];d['hop']=incoming[d['id']]
+            if d['id']==target:d['radial_center']=True
+    return elements,f'Target-centered exploration · {len(selected & set(eligible))} of {len(eligible)} matching objects · {len(nodes)} displayed (including route intermediates) · {len(edges)} links · up to {max_hops} hops · hover for full identities'
 
 def explore(data,focus,domain='ALL',max_hops=2,max_nodes=48):
     graph=data['graph'];objs=data['objects']

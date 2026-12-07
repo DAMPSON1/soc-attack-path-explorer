@@ -15,7 +15,7 @@
 - [ ] Hover a node: verify full object identity/domain; hover a connection: verify permissions and record IDs.
 - [ ] Check that duplicate account names show a domain subtitle where needed.
 - [ ] Open the **Reachability matrix** and click a reachable cell: it should focus the associated account/target in the network.
-- [ ] Open **Before / after simulation**, choose an **On path** relationship record and click **Simulate removal**.
+- [ ] Open **Before / after simulation**, choose one or more **On path** relationship records and click **Simulate removal**.
 - [ ] Confirm that the changed record is marked, the diagrams share node positions, and one surviving path is visually emphasized.
 - [ ] A red dashed connection indicates that its modeled link was removed; amber dotted means the link is still supported by remaining records. Hover for exact records and qualitative capability impact.
 - [ ] Confirm the small result strip summarizes the selected reachability effect; the detailed per-account table is under **Investigation details** rather than four repeated cards.
@@ -48,3 +48,6 @@
 - [ ] If using the Render website, keep it running at least until grades are posted. A local ZIP must still work independently.
 
 **Limit:** The modeled permissions and shortest paths support visual analysis, not a verified exploitation or risk-reduction percentage.
+
+## Target-centered exploration
+Select All domains and DOMAIN ADMINS@GHOST.CORP. In the network choose Target-centered exploration, filter User, and increase hops from 1 to 4. Verify matching user counts 4, 6, 20 and 21. Click Alice at 4 hops to highlight her route and add her to the investigation. Select DOMAIN ADMINS@PHANTOM.CORP as another target and verify the two matrix columns.

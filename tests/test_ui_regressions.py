@@ -66,7 +66,7 @@ class ReviewFixes(unittest.TestCase):
   tree=ast.parse(source)
   fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='record_choices')
   code=ast.get_source_segment(source,fn)
-  self.assertIn('baseline=analyze(data,(sources or [])[:5],target,None)',code)
+  self.assertIn('baseline=all_paths(data,(sources or [])[:5],target,None)',code)
   self.assertIn('simulation_record_options(data,baseline',code)
   self.assertNotIn('if (e[\'source\'],e[\'target\']) in visible_pairs',code)
 
@@ -83,7 +83,7 @@ class ReviewFixes(unittest.TestCase):
   fn=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='linked_select')
   code=ast.get_source_segment(source,fn)
   self.assertIn("ctx.triggered_id=='reach-matrix'",code)
-  self.assertIn("return [uid],tid,'network-view'",code)
+  self.assertIn("return [uid],[tid],'network-view'",code)
   self.assertEqual(code.count("'network-view'"),1)
 
  def test_node_highlight_can_reset_via_store(self):
